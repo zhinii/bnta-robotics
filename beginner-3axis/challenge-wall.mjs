@@ -5,16 +5,17 @@ function clip(poly,n,k){
   if(da<=1e-8)out.push(a);if((da<0)!==(db<0)){const t=da/(da-db);out.push(a.map((v,j)=>v+(b[j]-v)*t));}}
  return out;
 }
-export function slottedWall({centre=[0,180],width=132,height=132,left=-200}={}){
+export function slottedWall({centre=[0,180],width=132,height=132,left=-200,right=200,top=540,planeX=215,depth=12}={}){
  const u=[1,0],v=[0,1];
- const outer=[[left,0],[200,0],[200,540],[left,540]],uc=dot(centre,u),vc=dot(centre,v);
+ const outer=[[left,0],[right,0],[right,top],[left,top]],uc=dot(centre,u),vc=dot(centre,v);
  const half=(poly,n,k)=>clip(poly,n,k),neg=n=>n.map(x=>-x);
  const middle=half(half(outer,u,uc+width/2),neg(u),-uc+width/2);
  const polygons=[half(outer,u,uc-width/2),half(outer,neg(u),-uc-width/2),half(middle,v,vc-height/2),half(middle,neg(v),-vc-height/2)];
- return {angle:0,centre:[215,centre[0],centre[1]],planeX:215,width,height,u,v,depth:12,
+ return {angle:0,centre:[planeX,centre[0],centre[1]],planeX,width,height,u,v,depth,outer,
   opening:[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>centre.map((x,i)=>x+a*u[i]*width/2+b*v[i]*height/2)),
-  panels:polygons.map(polygon=>({polygon,planeX:215,min:[Math.min(...polygon.map(p=>p[0])),-6,Math.min(...polygon.map(p=>p[1]))],max:[Math.max(...polygon.map(p=>p[0])),6,Math.max(...polygon.map(p=>p[1]))]}))};
+  panels:polygons.map(polygon=>({polygon,planeX,min:[Math.min(...polygon.map(p=>p[0])),-depth/2,Math.min(...polygon.map(p=>p[1]))],max:[Math.max(...polygon.map(p=>p[0])),depth/2,Math.max(...polygon.map(p=>p[1]))]}))};
 }
+export const handoffWall=()=>slottedWall({planeX:0,centre:[0,160],left:-600,right:600,top:650});
 const local=(p,box)=>[p[1],box.planeX-p[0],p[2]];
 const normals=box=>box.polygon.map((a,i)=>{const b=box.polygon[(i+1)%box.polygon.length],n=[b[1]-a[1],0,a[0]-b[0]],l=Math.hypot(...n);return n.map(x=>x/l);});
 export function segmentPanel(a,b,box,pad=0){

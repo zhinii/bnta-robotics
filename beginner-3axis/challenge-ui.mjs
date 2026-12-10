@@ -1,9 +1,9 @@
-import { ChallengeController, initialWorld, armById, pose, limits, validJoints, solvePosition, planMove, clone, gripPoint, upgradeHandoffSteps } from './challenge-model.mjs?v=handoff-spacing-1';
-import { createChallengeScene } from './challenge-scene.mjs?v=handoff-spacing-1';
-import { text, words } from './challenge-i18n.mjs?v=handoff-spacing-1';
+import { ChallengeController, initialWorld, armById, pose, limits, validJoints, solvePosition, planMove, clone, gripPoint, upgradeHandoffSteps } from './challenge-model.mjs?v=handoff-wall-1';
+import { createChallengeScene } from './challenge-scene.mjs?v=handoff-wall-1';
+import { text, words } from './challenge-i18n.mjs?v=handoff-wall-1';
 import { CONFIG } from './model.mjs';
 import { ARM, toolReachFor } from './challenge-kinematics.mjs';
-import { createNumberPad } from './challenge-number-pad.mjs?v=handoff-spacing-1';
+import { createNumberPad } from './challenge-number-pad.mjs?v=handoff-wall-1';
 const $=id=>document.getElementById(id),KEY='bnta:robot-challenges:v1',challenges=['easy','medium','hard'],modes=['explore',...challenges];
 // Every visit is fresh. Remove only this app's legacy save, even if it is malformed.
 try{localStorage.removeItem(KEY);}catch{}
@@ -146,7 +146,7 @@ function render(){
   $('attempt-stage').textContent=t(exploring?(controller.running?'stageReplaying':recording?'stageRecording':'exploreActiveName'):world.failure?'stageFailed':controller.complete?'stageVerified':controller.running?'stageReplaying':recording?'stageRecording':controller.program.length?'stageReplay':'stageRecord',{axes:a.axes});
   $('attempt-stage').dataset.stage=controller.complete?'verified':recording?'recording':'ready';
   $('pause').disabled=!controller.running;$('pause').textContent=t(controller.paused?'resume':'pause');$('import').disabled=controller.busy;$('export').disabled=controller.busy;
-  const checks=[['picked','checkPick'],...(world.mode==='medium'?[['gate','checkGate']]:[]),...(world.mode==='hard'?[['handoff','checkHandoff']]:[]),['delivered','checkPlace']];
+  const checks=[['picked','checkPick'],...(world.mode==='medium'?[['gate','checkGate']]:[]),...(world.mode==='hard'?[['handoff','checkHandoff'],['gate','checkGate']]:[]),['delivered','checkPlace']];
   $('checks').replaceChildren(...checks.map(([key,label])=>{const s=document.createElement('span');s.textContent=(world.evidence[key]?'✓ ':'○ ')+t(label);s.className=world.evidence[key]?'done':'';return s;}));
   if(world.part.owner){const held=document.createElement('span');held.textContent=world.part.receiver?t('holdingBoth'):t('holding',{arm:t(world.part.owner==='A'?'armA':'armB')});$('checks').append(held);}
   const verified=controller.complete;$('completion').hidden=!verified;$('next').disabled=!verified;$('next').textContent=t(world.mode==='hard'?'again':'next');

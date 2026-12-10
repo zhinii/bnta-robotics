@@ -1,7 +1,7 @@
 // Deterministic challenge world. Degrees and millimetres throughout.
 import { CONFIG, fk as fk3, solveIk, validateJointPose } from './model.mjs';
 import { JOINTS, homeFor, toolPose, ikTool, valid, transform, multiply, rotationFromEuler } from './challenge-kinematics.mjs';
-import { slottedWall, segmentPanel, boxPanel } from './challenge-wall.mjs?v=square-opening-1';
+import { slottedWall, handoffWall, segmentPanel, boxPanel } from './challenge-wall.mjs?v=handoff-wall-1';
 import { boxesIntersect, jawContact } from './challenge-contact.mjs';
 export const clone = value => structuredClone(value);
 const rad = Math.PI / 180, I = [1,0,0,0,1,0,0,0,1];
@@ -45,14 +45,14 @@ export function initialWorld(mode='easy',exploreAxes=6) {
   if(mode==='explore'&&![3,6].includes(exploreAxes))throw Error('axes');
   const arms=[makeArm('A',mode==='explore'?exploreAxes:mode==='easy'?3:6,mode==='hard'?[-300,0,0]:[0,0,0])];
   if(mode==='hard')arms.push(makeArm('B',6,[300,0,0],180));
-  let source=[147,-85,80],destination=[147,85,80],size=[14,14,14],obstacles=[];
+  let source=[147,-85,80],destination=[147,85,80],size=[14,14,14];
+  const wall=mode==='medium'?slottedWall():mode==='hard'?handoffWall():null,obstacles=wall?.panels||[];
   if(mode==='medium') {
     source=[130,-100,110]; destination=[330,0,180]; size=[112,14,14];
     down(arms[0],[125,-120,170]);
-    obstacles=slottedWall().panels;
   }
   if(mode==='hard') { source=[-430,-160,100]; destination=[430,160,100]; size=[84,14,14]; down(arms[0],[-380,-190,180]); down(arms[1],[380,190,180]); }
-  const world={version:1,mode,arms,source,destination,destinationRotation:mode==='medium'?rotationFromEuler([-90,-30,90]):[...I],obstacles,wall:mode==='medium'?slottedWall():null,part:{position:[...source],rotation:[...I],size,owner:null,receiver:null,offset:null,relativeRotation:null},
+  const world={version:1,mode,arms,source,destination,destinationRotation:mode==='medium'?rotationFromEuler([-90,-30,90]):[...I],obstacles,wall,part:{position:[...source],rotation:[...I],size,owner:null,receiver:null,offset:null,relativeRotation:null},
     evidence:{picked:false,gate:false,slotEntry:false,handoff:false,delivered:false,jointMove:false},complete:false,failure:null};
   if(mode==='explore'){
     if(exploreAxes===6)down(arms[0],[170,-90,130]);
@@ -214,7 +214,7 @@ export function planMove(world,id,q,kind='joints',{preview=false}={}) {
   return {samples,end,trace,duration:Math.max(250,Math.max(...q.map((v,i)=>Math.abs(v-start[i])))/55*1000)};
 }
 function success(world) {
-  const e=world.evidence;world.complete=world.mode!=='explore'&&!world.failure&&e.delivered&&e.picked&&(world.mode!=='medium'||(e.gate&&e.jointMove))&&(world.mode!=='hard'||e.handoff);return world;
+  const e=world.evidence;world.complete=world.mode!=='explore'&&!world.failure&&e.delivered&&e.picked&&(world.mode!=='medium'||(e.gate&&e.jointMove))&&(world.mode!=='hard'||(e.handoff&&e.gate));return world;
 }
 function putDown(world,id){
   const start=clone(world),arm=armById(start,id);arm.closed=false;arm.jawY=null;
