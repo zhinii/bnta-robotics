@@ -11,7 +11,9 @@
     "examples/jsm/controls/OrbitControls.js": "sha256:b97879c748170baadeb3fb84cea1ffdf4674e283dc06042f34e2acb95a76042c",
     "LICENSE": "sha256:bfe119ea4fd413f5f7ca3fcd63adb0c4a073ed39daa2fe7d3e6b769e21272601",
     "examples/jsm/loaders/GLTFLoader.js": "sha256:67ac5551fdafa6e349bd80c8f8e5e39c136d6b2fb1ad647db9abb21dc86f9e4a",
-    "examples/jsm/utils/BufferGeometryUtils.js": "sha256:fda7e946b8e0b5ab39b779206589e7a1079a22eb24efb89d7223e03fdfb1f751"
+    "examples/jsm/utils/BufferGeometryUtils.js": "sha256:fda7e946b8e0b5ab39b779206589e7a1079a22eb24efb89d7223e03fdfb1f751",
+    "examples/jsm/loaders/STLLoader.js": "sha256:023ed97f848b633d8bcd53d4db3b996d29d0c644088700691297c552257d480b",
+    "examples/jsm/loaders/OBJLoader.js": "sha256:e3ceb6a8ed48ca146049a8f0879c7acbf884d430f2e728779af26c6ea3a57c65"
   },
   "copiedUnmodified": true,
   "importMap": {
