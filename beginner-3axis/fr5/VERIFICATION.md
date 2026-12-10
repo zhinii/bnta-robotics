@@ -1,26 +1,30 @@
-# FR5 verification — 2026-12-10
+# Standard FR5 CAD verification — 2026-12-10
 
-Scope: browser reference simulation, local mock gateway, SDK adapter with a fake robot object, and FRCap frontend staging. **No physical controller, gripper, SimMachine installation, FRCap installation or native iPad Safari was tested.**
+Scope: manufacturer CAD conversion, browser simulation, local mock gateway, SDK adapter with a fake robot object, and FRCap frontend staging. **No physical controller, SimMachine installation, FRCap installation or native iPad Safari was tested.**
+
+Source: FAIRINO's `FRCobots-V6.0 STEP Models.zip`, selecting exactly `FR5-V6.0 Model.STEP`. The FR5-C and FR5-WML files are separate archive entries and were not used. Source hashes, mesh counts and conversion settings are in `assets/PROVENANCE.json`. The source contains no end effector and no material colors; display finishes are assigned separately from geometry.
 
 | Check | Result | Evidence |
 | --- | --- | --- |
-| English/Chinese and iPad layout | PASS | Edge touch emulation at 1024×768 and 768×1024 in both languages. All six joint fields fit inside the control viewport; Move and Close remain on screen; no horizontal page overflow. Screenshots visually inspected. |
-| iPad number pad | PASS | Tapped J1, typed 15 using the on-page keys. Input mode remained `none`; the scene stayed visible. Done changed the planned pose; actual position remained unchanged. |
-| Explicit movement and recording | PASS | Record → Move to J1 15° → Close → Finish. Two completed steps appeared; exported file contained J1=15 and a closed-gripper action. |
-| Playback and assessment | PASS | Play → Pause → Resume. Timer remained frozen during pause, then playback completed with 1 move and 2/2 actions. Unit tests verified the same duration at 60, 24 and 10 simulation updates per second. |
-| Interrupted movement | PASS | Unit test stopped a partly executed move: actual pose stayed at the intermediate position, no unreached target was recorded, and queued playback was cancelled. |
-| XYZ preview | PASS | Switched to XYZ and added 20 mm to X. Planned pose changed while actual pose stayed fixed. X=9999 disabled Move and displayed an unreachable-target explanation. Orientation preservation also checked numerically. |
-| Reference floor and joint guard | PASS | Invalid/non-finite/out-of-limit targets rejected; a floor-intersecting pose and sampled route blocked. This does not establish full physical collision protection. |
-| Program import/edit validation | PASS | Invalid schema rejected without replacing the two steps; exported JSON reloaded successfully with timing reset. Unit tests reject wrong profiles, oversized programs, malformed actions and blocked paths. Removing a step invalidates prior replay results. |
-| Mock robot monitor | PASS | Wrong token rejected. Correct mock token showed the test-data label and disabled Move, playback and simulation Stop. No hardware motion API exists. |
-| Lost connection | PASS | Replaced status responses with HTTP 503; current readings changed to an em dash and the robot was hidden. Unit tests reject stale timestamps; Python test rejects frozen SDK frame counters. |
-| Gateway boundary | PASS | Auth required; foreign Host/Origin rejected; POST and motion endpoints rejected; internal gateway files unavailable over the local server. Both FR5 and original challenge entry routes return 200. |
-| Fresh reload | PASS | Reload cleared steps and returned to simulation, without retaining an access token or robot connection. |
-| Existing challenges | PASS | 56 existing model/physics/recording tests passed. Existing layout browser test passed in EN/ZH on four iPad sizes, including program controls and task information. |
-| FRCap frontend | PASS, staging only | Export creates public assets plus a Vue wrapper, using the official starter's base URL. Packaging/installation requires the actual controller-generated starter. |
+| Manufacturer geometry | PASS | Converted all 37 solids in the seven native rigid assemblies; 167,094 triangles. Tests verify the source and GLB SHA256 and exact assembly names. Reconstructed zero-pose CAD bounds agree within 0.002 mm. |
+| Joint articulation | PASS | Tests exercise every joint against the actual rendering transform: only the correct downstream assemblies move. J6 rotates the flange assembly without moving its center. Browser: set J5 to −30° and J6 to 45°, then Move; visually inspected the articulated bare flange. |
+| Bare flange | PASS | No gripper model, controls, state or actions. Tests confirm the displayed flange lies on the CAD mounting face. The 100 mm wrist-to-flange offset is inside the original robot geometry, not a tool extension. |
+| English/Chinese and tablet layout | PASS | Edge touch emulation at 1024×768 and 768×1024 in both languages. All six joint fields fit inside the control viewport; Move stays visible; no horizontal page overflow. Browser screenshots captured. |
+| Tablet number pad | PASS | Tapped J1, typed 15 using the on-page keys. Input mode remained `none`; the scene stayed visible. Done changed the planned pose while actual position remained unchanged. |
+| Movement and recording | PASS | Record → Move to J1 15° → Move to J1 20° → Finish. Export contained two movement steps and schema `bnta.fr5.program/2`. |
+| Playback and timing | PASS | Play → Pause → Resume. Timer remained frozen while paused; playback completed with 2 moves and 2/2 actions. Unit tests also check duration at 60, 24 and 10 simulation updates per second. |
+| Interrupted movement | PASS | Stopping a partly executed move retains the intermediate pose, does not record an unreached target, and cancels queued playback. |
+| XYZ preview | PASS | Switched to XYZ and added 20 mm to X. Planned flange changed while actual pose stayed fixed. X=9999 disabled Move and displayed an unreachable-target explanation. Orientation preservation checked numerically. |
+| CAD floor check | PASS | Convex-hull plane extrema match rendered CAD vertices in varied poses. Browser target `[0,60,0,0,0,0]` showed the red CAD preview, floor explanation and disabled Move. Tolerance is 0.2 mm; path samples are at most 0.5° apart. This is not full self-collision protection or a certified physical safeguard. |
+| Program validation | PASS | Rejects old placeholder/gripper profiles explicitly; never silently removes actions. Malformed schemas, speeds, actions, oversized programs and blocked paths are rejected. Valid export reloads with timing reset. Editing invalidates prior replay results. |
+| Asset failure | PASS | Blocked the GLB request in a fresh browser page: model state became `error`, Move stayed disabled, and no substitute robot or gripper appeared. |
+| Mock monitor and stale readings | PASS | Wrong token rejected; correct mock token showed test-data status and disabled simulation movement/playback. HTTP 503 hid robot and current readings. Timestamp and frozen SDK frame tests reject stale data. Telemetry now uses schema 2 and `GetActualToolFlangePose()`. |
+| Gateway boundary | PASS | Authentication required; foreign Host/Origin, POST and motion endpoints rejected; internal gateway files unavailable over HTTP. No hardware movement endpoint exists. |
+| Fresh reload | PASS | Reload cleared program steps and returned to simulation without retaining token or connection. |
+| FRCap frontend | PASS, staging only | Export includes the new CAD model, hulls, rig and matching GLTF loader. Created a fresh staging folder; packaging and installation still require the actual controller-generated starter. |
 
-Automated checks: **14 FR5 Node tests + 3 Python adapter tests**, plus **56 existing challenge tests**. Browser journeys are additional to those counts.
+Automated checks: **22 FR5 Node tests + 3 Python adapter tests**, plus the browser journeys above. The original challenge model and behavior were not changed by this release.
 
-Scripts: `tests/fr5.test.mjs`, `tests/fr5.browser.mjs`, `fr5/gateway/test_readonly.py`, and the existing `tests/challenge-layout.browser.mjs`. Browser screenshots are generated under the configured `BNTA_SCREENSHOTS` directory; the development run used workspace `test-artifacts/fr5` and `test-artifacts/fr5-existing-challenges`.
+Scripts: `tests/fr5.test.mjs`, `tests/fr5-cad.test.mjs`, `tests/fr5.browser.mjs`, `tests/fr5-cad.browser.mjs`, and `fr5/gateway/test_readonly.py`. Development screenshots are in workspace `test-artifacts/fr5` and `test-artifacts/fr5-cad`; staging output is `test-artifacts/fr5-frcap-standard-cad`.
 
-Remaining hardware work: verify the delivered FR5 variant and software/SDK, calibrate the tool/base and model mapping, compare measured feedback with WebApp, and commission one supervised bounded move before implementing physical teach/playback and gripper feedback. Browser Stop is not an emergency stop.
+Hardware commissioning remains separate: confirm the delivered standard FR5 revision and SDK, compare joint and flange readings with its WebApp, and validate calibration and limits before adding supervised physical motion. Browser Stop is not an emergency stop.

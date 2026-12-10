@@ -1,13 +1,13 @@
 # BNTA FR5 workspace
 
-English/Chinese, iPad-friendly preparation for one FAIRINO FR5. Open `../fr5/` from any static server, or the **FR5 ↗** link in the challenge header. No AI, account, build step, or external CDN is required.
+English/Chinese, iPad-friendly preparation for the **standard FAIRINO FR5 with a bare flange and no end effector**. Open `../fr5/` from any static server, or the **FR5 ↗** link in the challenge header. No AI, account, build step, or external CDN is required.
 
 ## What runs now
 
 - Joint controls and XYZ inverse-kinematics preview. XYZ holds the chosen wrist orientation; execution interpolates joints, **not a Cartesian straight line**.
-- The existing white/orange FAIRINO-style visual shells, positioned with the nominal FR5 V6 joint chain. Actual simulated and planned positions are separate. The blue ghost disappears when it matches the robot.
+- The actual standard FR5 geometry converted from FAIRINO’s `FR5-V6.0 Model.STEP`: all 7 rigid assemblies and 37 solids. No FR5-C/FR5-WML geometry, synthetic robot shells, gripper, jaws or external tool are used. Actual and planned **flange positions** are separate.
 - Explicit Move; editing numbers or sliders never executes. The iPad number pad keeps the scene visible without invoking the system keyboard by default.
-- Record completed movements and gripper actions; preview/delete steps; save/load validated JSON. Playback moves to the recorded start, runs all steps, and measures simulated execution time, moves and actions. Pauses do not count. Stop cancels the queue at the current position. Reload starts a new simulation.
+- Record completed movements; preview/delete steps; save/load validated JSON. Playback moves to the recorded start, runs all steps, and measures simulated execution time, moves and actions. Pauses do not count. Stop cancels the queue at the current position. Reload starts a new simulation.
 - Authenticated, same-origin, **read-only** telemetry through the official FAIRINO Python SDK. Mock telemetry is labelled as test data. Stale/malformed readings hide the robot and measured position. There are no movement, servo-enable, IO, gripper, fault-reset or program-run endpoints.
 - A frontend staging tool for the controller-generated FRCap starter. This is not a fabricated `.frcap` installer and has not been installed on a controller.
 
@@ -28,16 +28,16 @@ For an iPad on a trusted classroom LAN, bind to the PC's **specific private inte
 
 ## Delivered FR5: read-only connection
 
-Do this only when a teacher/operator authorizes connecting to the delivered controller. Install FAIRINO's **supplier-matched official Python SDK** into a dedicated Python environment; do not install an unrelated similarly named PyPI package. Confirm the FR5 variant, controller/software version, networking and gripper first. The software-version argument is an operator-supplied label, not automatic model/firmware identification.
+Do this only when a teacher/operator authorizes connecting to the delivered controller. Install FAIRINO's **supplier-matched official Python SDK** into a dedicated Python environment; do not install an unrelated similarly named PyPI package. Confirm the standard FR5 model, controller/software version and networking first. The software-version argument is an operator-supplied label, not automatic model/firmware identification.
 
 ```powershell
 $env:BNTA_FR5_GATEWAY_TOKEN = [Guid]::NewGuid().ToString('N')
 node fr5/gateway/server.mjs --controller <controller-private-IPv4> --python <path-to-python.exe> --software-version <verified-version> --port 4235
 ```
 
-No controller IP is discovered or contacted by default. The adapter calls only `GetActualJointPosDegree`, `GetActualTCPPose`, and `GetRobotErrorCode`. It also requires fresh `robot_state_pkg.frame_cnt` updates before returning a reading. A frozen state stream fails closed, even if SDK getters still return cached values. Unsupported SDK return shapes fail closed. A blocked SDK process is terminated after the read timeout; restart the gateway after correcting the SDK/controller problem.
+No controller IP is discovered or contacted by default. The adapter calls only `GetActualJointPosDegree`, `GetActualToolFlangePose`, and `GetRobotErrorCode`. It also requires fresh `robot_state_pkg.frame_cnt` updates before returning a reading. A frozen state stream fails closed, even if SDK getters still return cached values. Unsupported SDK return shapes fail closed. A blocked SDK process is terminated after the read timeout; restart the gateway after correcting the SDK/controller problem.
 
-The monitor shows the controller's TCP as measured data; the visual reference model remains uncalibrated. Its gripper state is shown as Unknown. Motion and playback are disabled in both the interface and server. The browser's **Stop simulation** is disabled in monitor mode and is never presented as an emergency stop.
+The monitor reads the controller's bare-flange pose through `GetActualToolFlangePose`, independently of any configured tool TCP. The nominal CAD model still requires commissioning against the delivered robot. Motion and playback are disabled in both the interface and server. The browser's **Stop simulation** is disabled in monitor mode and is never presented as an emergency stop.
 
 ## FRCap frontend handoff
 
@@ -51,23 +51,35 @@ node fr5/tools/export-frcap.mjs <new-staging-folder>
 2. Copy the generated `public/bnta-fr5` folder into its `public/` directory.
 3. Copy `BNTAWorkspace.vue` into `src/`, import it from `App.vue`, and render it. The iframe uses Vite's `BASE_URL`, so nested plug-in paths are retained.
 4. Use that starter's official `build.bat` / `build.sh`, then import the resulting package. Do not rename a ZIP to `.frcap`.
-5. Check rendering and navigation on the actual controller. The embedded workspace runs simulation. Monitoring requires a vetted same-origin telemetry adapter/proxy conforming to `bnta.fr5.telemetry/1`; this release does not guess the vendor's private browser protocol or bypass authentication.
+5. Check rendering and navigation on the actual controller. The embedded workspace runs simulation. Monitoring requires a vetted same-origin telemetry adapter/proxy conforming to `bnta.fr5.telemetry/2`; this release does not guess the vendor's private browser protocol or bypass authentication.
 6. On compatible firmware, the administrator can set the plug-in as the WebApp main page. That has **not** been exercised here.
 
 The staging output includes no access token, Python gateway or server source.
 
-## Reference model and limits
+## Manufacturer CAD model and limits
 
-Joint origins/nominal limits follow [FAIRINO's FR5 V6 URDF](https://github.com/FAIR-INNOVATION/frcobot_ros2/blob/main/fairino_description/urdf/fairino5_v6.urdf), blob `ed8e875da4aad04a43f5755a59febdc40fc568b2`. Units are mm/degrees. Limits are rounded reference values, not an approved controller configuration. The demo TCP is **100 mm along the sixth-joint frame's Z axis**. It is not a measured flange/tool calibration. The shells are the BNTA app's existing FAIRINO-inspired renderer, not manufacturer collision meshes.
+The source is **`FRCobots-V6.0 STEP Models/FR5-V6.0 Model.STEP`**, selected from [FAIRINO’s official STEP archive](https://fairino.support/download/FRCobots-V6.0%20STEP%20Models.zip). The archive separately contains FR5-C and FR5-WML; neither is used. Source SHA-256: `d7a7e07f50a221dfba9ca807bc2a4241518fdfe162233b7c0d404341e78687be`.
 
-The reference simulator checks joint limits and a conservative floor envelope along the joint path at ≤0.5° sampling. It **does not implement full FR5 self-collision, real-world obstacle perception or continuous collision certification**. This workspace contains no wall/object challenge; those remain in the existing challenge simulator. Blue means a reference preview exists, not that a physical motion is safe. Real motion needs verified joint conventions, TCP/base calibration, limits, speed settings, hardware safety configuration, and a supervised staged implementation.
+`assets/fr5-standard.glb` preserves all seven assemblies, 37 solids and 167,094 triangles. The STEP surfaces are tessellated at 0.15 mm linear deflection / 0.25 rad angular deflection, with no shape simplification or substituted cylinders. The AP203 file has no colours; housing, joint-cover and metal finishes are presentation choices. See [CAD provenance](assets/PROVENANCE.json).
 
-The next hardware milestone is measured feedback verified against WebApp, followed by one bounded low-speed movement under operator supervision. After that: measured teach points, controller-confirmed playback, gripper feedback, then coordinated handoff.
+The CAD file uses Y-up coordinates; conversion is `[x, -z, y]` into the application's Z-up, millimetre coordinate system. The assembly is stored at all-zero joint angles. Each rigid group is converted into its joint-local frame and articulated using `rig.mjs`. The shoulder, upper arm, forearm and wrist dimensions are 152, 425, 395, 102 and 102 mm. The last 100 mm runs **inside the robot from the sixth-joint origin to the mounting-flange face**; it is not a gripper or external tool offset. At zero angles the flange centre is [-820, -202, 50] mm. Source-envelope and flange-face checks are in `tests/fr5-cad.test.mjs`.
+
+Floor collision checks use convex hulls generated from the same CAD meshes. For a plane, hull support gives the same minimum height as the rendered vertices. Paths are sampled at ≤0.5° with 0.2 mm numerical floor tolerance. These checks do not implement full robot self-collision, obstacle perception or certified physical safety. Individual joint conventions, controller limits and calibration still require verification on the delivered FR5.
+
+Programs are now `bnta.fr5.program/2`, profile `fr5-standard-cad-flange-2`, and contain movement steps only. Earlier placeholder/gripper programs are rejected with an explanation; no actions are silently dropped. Gripper controls, state and playback actions have been removed from this FR5 workspace. The separate educational challenges retain their own robots and tools.
+
+To rebuild the asset, install the offline conversion dependency `occt-import-js@0.0.23` alongside the project's Three.js 0.180.0, then run:
+
+```powershell
+node fr5/tools/build-cad.mjs <path-to-standard-FR5-STEP> <path-to-occt-import-js-module>
+```
+
+The builder verifies the source hash and seven assembly names before writing the GLB, collision hulls and provenance. Neither OpenCascade nor the source STEP archive needs to load on the iPad. If the CAD asset fails to load, the page reports it and disables movement; there is no placeholder-model fallback.
 
 ## Verification
 
 ```powershell
-node --test tests/fr5.test.mjs
+node --test tests/fr5.test.mjs tests/fr5-cad.test.mjs
 python -m unittest discover -s fr5/gateway -p test_readonly.py
 ```
 

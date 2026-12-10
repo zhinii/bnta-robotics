@@ -35,12 +35,12 @@ class Reader:
                 raise TimeoutError('No fresh robot status frame')
             time.sleep(0.01)
         joints = vector_result(self.robot.GetActualJointPosDegree(), 6)
-        tcp = vector_result(self.robot.GetActualTCPPose(), 6)
+        flange = vector_result(self.robot.GetActualToolFlangePose(), 6)
         faults = vector_result(self.robot.GetRobotErrorCode(), 2)
         if any(not isinstance(x, int) for x in faults):
             raise ValueError('Invalid fault codes')
-        return dict(schema='bnta.fr5.telemetry/1', model='FR5', source='controller',
-                    readOnly=True, motionEnabled=False, joints=joints, tcp=tcp,
+        return dict(schema='bnta.fr5.telemetry/2', model='FR5', source='controller',
+                    readOnly=True, motionEnabled=False, joints=joints, flange=flange,
                     faults=faults, sampledAt=int(time.time() * 1000))
 
 

@@ -19,7 +19,7 @@ export function sdkReader({python='python',controller,softwareVersion='unverifie
  const failure=()=>{failed=true;if(pending){clearTimeout(pending.timer);pending.reject(Error('SDK unavailable'));pending=null;}};child.on('error',failure);child.on('exit',failure);
  return {read(){if(failed)return Promise.reject(Error('SDK unavailable'));if(pending)return pending.promise;let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});const timer=setTimeout(()=>{failure();child.kill();},1400);pending={resolve,reject,promise,timer};child.stdin.write('read\n',e=>{if(e)failure();});return promise;},close(){failure();child.kill();}};
 }
-export function mockReader(){return {async read(){return {schema:'bnta.fr5.telemetry/1',model:'FR5',source:'mock',readOnly:true,motionEnabled:false,joints:[...HOME],tcp:[...fk(HOME).tip,...fk(HOME).rpy],faults:[0,0],softwareVersion:'mock',sampledAt:Date.now()};},close(){}};}
+export function mockReader(){return {async read(){return {schema:'bnta.fr5.telemetry/2',model:'FR5',source:'mock',readOnly:true,motionEnabled:false,joints:[...HOME],flange:[...fk(HOME).tip,...fk(HOME).rpy],faults:[0,0],softwareVersion:'mock',sampledAt:Date.now()};},close(){}};}
 export function createGateway({token,reader,host='127.0.0.1'}){
  if(typeof token!=='string'||token.length<24)throw Error('BNTA_FR5_GATEWAY_TOKEN must contain at least 24 characters.');
  const secret=Buffer.from('Bearer '+token),send=(res,status,value)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(value));};
@@ -39,7 +39,7 @@ export function createGateway({token,reader,host='127.0.0.1'}){
    let relative=decodeURIComponent(url.pathname.slice('/beginner-3axis/'.length));if(!relative||relative.endsWith('/'))relative+='index.html';
    const pieces=relative.split(/[\\/]/);if(pieces.some(s=>s.startsWith('.')||['gateway','tests','tools','server','node_modules'].includes(s)))return send(res,404,{error:'not_found'});
    const file=await realpath(path.resolve(root,relative));if(!file.startsWith(root+path.sep))return send(res,404,{error:'not_found'});
-   const mime={'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.png':'image/png','.svg':'image/svg+xml','.jpg':'image/jpeg','.json':'application/json'}[path.extname(file)];if(!mime||!(await stat(file)).isFile())return send(res,404,{error:'not_found'});
+   const mime={'.glb':'model/gltf-binary','.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.png':'image/png','.svg':'image/svg+xml','.jpg':'image/jpeg','.json':'application/json'}[path.extname(file)];if(!mime||!(await stat(file)).isFile())return send(res,404,{error:'not_found'});
    res.writeHead(200,{'Content-Type':mime+'; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'});res.end(await readFile(file));
   }catch{send(res,404,{error:'not_found'});}
  });

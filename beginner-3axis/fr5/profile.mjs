@@ -1,27 +1,12 @@
-// Nominal FR5 V6 joint origins/limits from FAIR-INNOVATION/frcobot_ros2,
-// fairino_description/urdf/fairino5_v6.urdf (blob ed8e875da4aad04a43f5755a59febdc40fc568b2).
-// Reference simulation only: controller joint conventions/tool calibration must be verified.
-import {multiply, transform, rotationFromEuler, orientationError} from '../challenge-kinematics.mjs';
-export const PROFILE='fr5-v6-reference-1';
-export const HOME=[0,-90,90,-90,-90,0];
-export const LIMITS=[[-175,175],[-265,85],[-162,162],[-265,85],[-175,175],[-175,175]];
-const origins=[[0,0,0],[0,0,152],[-425,0,0],[-395.01,0,0],[0,0,102.1],[0,0,102]];
-const twists=[0,90,0,0,90,-90],I=[1,0,0,0,1,0,0,0,1];
-const add=(a,b)=>a.map((v,i)=>v+b[i]);
+import {orientationError} from '../challenge-kinematics.mjs';
+import {PROFILE,HOME,LIMITS,fk} from './rig.mjs?v=standard-fr5-cad-1';
+import {CAD_HULLS} from './assets/collision-hulls.mjs';
+export {PROFILE,HOME,LIMITS,fk};
 export const finiteVector=(v,n)=>Array.isArray(v)&&v.length===n&&v.every(x=>typeof x==='number'&&Number.isFinite(x));
 export const validJoints=q=>finiteVector(q,6)&&q.every((v,i)=>v>=LIMITS[i][0]&&v<=LIMITS[i][1]);
-export function fk(q){
- let p=[0,0,0],r=[...I];const joints=[],axes=[];
- q.forEach((v,i)=>{p=add(p,transform(r,origins[i]));r=multiply(r,rotationFromEuler([twists[i],0,0]));joints.push([...p]);axes.push(transform(r,[0,0,1]));r=multiply(r,rotationFromEuler([0,0,v]));});
- // 100 mm illustrative tool from wrist frame, not a calibrated FR5 TCP.
- const tip=add(p,transform(r,[0,0,100]));
- const pitch=Math.asin(Math.max(-1,Math.min(1,-r[6])));
- const rpy=[Math.atan2(r[7],r[8]),pitch,Math.atan2(r[3],r[0])].map(x=>x*180/Math.PI);
- return {tip,rpy,rotation:r,origins:joints,axes,points:[[0,0,0],...joints,tip]};
-}
 function solve(a,b){a=a.map((row,i)=>[...row,b[i]]);for(let i=0;i<b.length;i++){let k=i;for(let j=i+1;j<b.length;j++)if(Math.abs(a[j][i])>Math.abs(a[k][i]))k=j;[a[i],a[k]]=[a[k],a[i]];if(Math.abs(a[i][i])<1e-12)return null;const d=a[i][i];for(let c=i;c<=b.length;c++)a[i][c]/=d;for(let j=0;j<b.length;j++)if(j!==i){const f=a[j][i];for(let c=i;c<=b.length;c++)a[j][c]-=f*a[i][c];}}return a.map(row=>row[b.length]);}
 // Position solver preserves the current preview orientation, so XYZ edits do not
-// silently roll the gripper. Joint mode remains available near singularities.
+// silently rotate the flange. Joint mode remains available near singularities.
 export function ik(target,seed,orientation=fk(seed).rotation){
  if(!finiteVector(target,3)||!validJoints(seed))return null;
  let q=[...seed];
@@ -39,8 +24,9 @@ export function ik(target,seed,orientation=fk(seed).rotation){
 export function checkPose(q){
  if(!validJoints(q))return 'jointLimit';
  const p=fk(q);
- // Conservative ground check for reference shells and the demo tool only.
- if(p.origins.slice(1).some(v=>v[2]<30)||p.tip[2]<40)return 'floorCollision';
+ // A convex hull has the same minimum along a plane normal as the source mesh.
+ // Thus the floor test follows the rendered CAD surfaces, not invented radii.
+ for(let i=1;i<CAD_HULLS.length;i++){const r=p.frames[i-1],z=p.origins[i-1][2];for(const v of CAD_HULLS[i])if(z+r[6]*v[0]+r[7]*v[1]+r[8]*v[2]<-.2)return 'floorCollision';}
  return null;
 }
 export function checkPath(from,to){

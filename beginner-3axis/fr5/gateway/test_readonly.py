@@ -19,7 +19,7 @@ class FakeRobot:
     def GetActualJointPosDegree(self):
         return 0, [0, -90, 90, -90, -90, 0]
 
-    def GetActualTCPPose(self):
+    def GetActualToolFlangePose(self):
         return 0, [100, 200, 300, 0, 0, 0]
 
     def GetRobotErrorCode(self):
@@ -32,7 +32,7 @@ class ReadOnlyTests(unittest.TestCase):
         self.assertEqual(result['source'], 'controller')
         self.assertFalse(result['motionEnabled'])
         self.assertTrue(result['readOnly'])
-        self.assertEqual(result['tcp'], [100, 200, 300, 0, 0, 0])
+        self.assertEqual(result['flange'], [100, 200, 300, 0, 0, 0])
 
     def test_bad_sdk_results_are_rejected(self):
         for value in [3, (1, [0]*6), (0, [0]*7), (0, [math.nan]*6), (0, [True]*6)]:
