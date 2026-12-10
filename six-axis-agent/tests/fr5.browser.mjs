@@ -3,8 +3,10 @@ import {createServer} from 'node:http';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
+import {execFileSync} from 'node:child_process';
 const {chromium}=await import(process.env.BNTA_PLAYWRIGHT_PATH||'playwright');
 const root=fileURLToPath(new URL('../../',import.meta.url)),out=process.env.BNTA_SCREENSHOTS||'../test-artifacts/fr5-desk';
+const originalCad=execFileSync('git',['show','7dc90bb:beginner-3axis/fr5/assets/fr5-standard.glb'],{cwd:root,maxBuffer:20_000_000});
 const types={'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.png':'image/png','.json':'application/json','.glb':'model/gltf-binary'};
 const server=createServer(async(req,res)=>{try{const name=decodeURIComponent(new URL(req.url,'http://localhost').pathname),f=path.resolve(root,'.'+name+(name.endsWith('/')?'index.html':''));if(!f.startsWith(root)||!types[path.extname(f)])throw Error();res.writeHead(200,{'Content-Type':types[path.extname(f)]});res.end(await readFile(f));}catch{res.writeHead(404);res.end();}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));await mkdir(out,{recursive:true});
@@ -14,6 +16,9 @@ try{
  const page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  const base=process.env.BNTA_LIVE_URL||`http://127.0.0.1:${server.address().port}/six-axis-agent/`;
+ // Pin only the comparison fixture. The simulator's compact model is fetched
+ // normally, including when checking the deployed GitHub release.
+ await page.route('**/fr5-source-verification.glb',r=>r.fulfill({contentType:'model/gltf-binary',body:originalCad}));
  await page.route('**/api/chat',r=>{
   const question=JSON.parse(r.request().postDataJSON().messages.at(-1).content).question;
   return r.fulfill({json:{choices:[{message:{content:JSON.stringify({reply:'Ready.',actions:question==='wave'?[{type:'wave'}]:[]})}}]}});
@@ -36,7 +41,7 @@ try{
  assert.equal(geometry.meshes,37);assert.equal(geometry.links,7);assert.equal(geometry.triangles,167094);assert.ok(geometry.maxJointError<1e-8);assert.ok(geometry.flangeError<1e-8);assert.equal(geometry.ghostMeshes,37);
  const fidelity=await page.evaluate(async()=>{
   const T=await import('three'),{GLTFLoader}=await import('../beginner-3axis/vendor/three/examples/jsm/loaders/GLTFLoader.js'),{loadFR5,poseFR5}=await import('./fr5-model.mjs'),{homeFor}=await import('./kinematics.mjs');
-  const compact=await loadFR5(),source=(await new GLTFLoader().loadAsync('../beginner-3axis/fr5/assets/fr5-standard.glb')).scene,q=homeFor(6);
+  const compact=await loadFR5(),source=(await new GLTFLoader().loadAsync('./fr5-source-verification.glb')).scene,q=homeFor(6);
   poseFR5(compact,q);poseFR5(source,q);
   const s=new T.Scene();s.background=new T.Color('#eeeeee');s.add(new T.HemisphereLight(0xffffff,0x777777,2));const sun=new T.DirectionalLight(0xffffff,3);sun.position.set(300,-400,500);s.add(sun);
   const camera=new T.PerspectiveCamera(36,1,1,2000);camera.up.set(0,0,1);const box=new T.Box3().setFromObject(source),center=box.getCenter(new T.Vector3());camera.position.copy(center).add(new T.Vector3(370,-440,280));camera.lookAt(center);

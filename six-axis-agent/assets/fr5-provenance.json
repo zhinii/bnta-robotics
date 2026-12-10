@@ -1,5 +1,6 @@
 {
   "model": "FAIRINO FR5",
+  "sourceRevision": "7dc90bb",
   "source": "../../beginner-3axis/fr5/assets/fr5-standard.glb",
   "sourceSHA256": "aee277fa843122d04d1c2f7d452ffdbbc253395c1a077f19b500525bbe146b38",
   "sourceBytes": 5249008,

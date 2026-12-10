@@ -4,7 +4,7 @@ Release: `fr5-20261210-1`.
 
 ## Asset fidelity
 
-- Source: the exact manufacturer CAD asset in `beginner-3axis/fr5/assets/fr5-standard.glb` (SHA-256 recorded in `assets/fr5-provenance.json`).
+- Source: the exact manufacturer CAD asset in `beginner-3axis/fr5/assets/fr5-standard.glb` at revision `7dc90bb` (SHA-256 recorded in `assets/fr5-provenance.json`). Later control-workspace retessellation does not silently change this verified derivative.
 - All 37 solids, seven rigid assemblies and 167,094 triangles retained.
 - GLB reduced from 5,249,008 to 2,637,012 bytes; no external decoder or texture downloads.
 - Uniform scene scale: 0.4. Maximum position quantization error at that scale: 0.00276 mm. Maximum normal angular error: 0.377 degrees.
