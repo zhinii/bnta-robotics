@@ -1,9 +1,9 @@
-import { ChallengeController, initialWorld, armById, pose, limits, validJoints, solvePosition, planMove, clone, gripPoint, upgradeHandoffSteps } from './challenge-model.mjs?v=square-opening-1';
-import { createChallengeScene } from './challenge-scene.mjs?v=square-opening-1';
-import { text, words } from './challenge-i18n.mjs?v=square-opening-1';
+import { ChallengeController, initialWorld, armById, pose, limits, validJoints, solvePosition, planMove, clone, gripPoint, upgradeHandoffSteps } from './challenge-model.mjs?v=bnta-audit-1';
+import { createChallengeScene } from './challenge-scene.mjs?v=bnta-audit-1';
+import { text, words } from './challenge-i18n.mjs?v=bnta-audit-1';
 import { CONFIG } from './model.mjs';
 import { ARM, toolReachFor } from './challenge-kinematics.mjs';
-import { createNumberPad } from './challenge-number-pad.mjs?v=square-opening-1';
+import { createNumberPad } from './challenge-number-pad.mjs?v=bnta-audit-1';
 const $=id=>document.getElementById(id),KEY='bnta:robot-challenges:v1',challenges=['easy','medium','hard'],modes=['explore',...challenges];
 // Every visit is fresh. Remove only this app's legacy save, even if it is malformed.
 try{localStorage.removeItem(KEY);}catch{}
@@ -36,7 +36,7 @@ function changed(){
   lastComplete=controller.complete;render();
 }
 function syncDraft(){draft=[...arm().q];coordinateTarget=null;xyzReference=[...draft];xyzSeed=[...draft];controlMode=arm().axes===3?'xyz':'joints';buildInputs();preview();}
-function selectMode(mode,axes=exploreAxes){if(controller.busy){say('busy',{},true);return false;}rememberProgram();pending=null;recording=false;selected='A';introVisible=true;taskOpen=false;expandedStep=null;if(mode==='explore')exploreAxes=axes;controller.selectMode(mode,axes);controller.program=clone(programs[programSlot(mode,axes)]);tab='controls';lastProgramKey='';syncDraft();say('ready');$('panel-scroll').scrollTop=0;rememberProgram();return true;}
+function selectMode(mode,axes=exploreAxes){if(controller.busy){say('busy',{},true);return false;}rememberProgram();pending=null;recording=false;selected='A';introVisible=true;taskOpen=false;expandedStep=null;if(mode==='explore')exploreAxes=axes;controller.selectMode(mode,axes);controller.program=clone(programs[programSlot(mode,axes)]);tab='controls';lastProgramKey='';syncDraft();say(mode==='explore'?'ready':'challengeReady');$('panel-scroll').scrollTop=0;rememberProgram();return true;}
 function selectTab(next){tab=next;render();$('panel-scroll').scrollTop=0;}
 function selectControlMode(next){controlMode=next;if(!draft||!validJoints(arm(),draft))draft=[...arm().q];coordinateTarget=next==='xyz'?pose(arm(),draft).tip:null;xyzReference=[...draft];xyzSeed=[...draft];buildInputs();preview();}
 function selectExploreRobot(axes){if(![3,6].includes(axes))return say('command',{},true);if(controller.world.mode==='explore'&&arm().axes===axes)return;if(selectMode('explore',axes))say('robotChanged',{axes});}
@@ -113,7 +113,7 @@ function showCoordinates(id,key,p,armId){
   const name=document.createElement('strong'),coordinates=document.createElement('span');name.textContent=label;coordinates.textContent=value;el.replaceChildren(name,document.createTextNode(' '),coordinates);
 }
 function render(){
-  if(!controller)return;const world=controller.world,a=arm(),exploring=world.mode==='explore';document.documentElement.lang=language;$('language').value=language;
+  if(!controller)return;const world=controller.world,a=arm(),exploring=world.mode==='explore';document.documentElement.lang=language;document.title=t('title');$('language').value=language;
   refreshPreview();
   document.querySelectorAll('[data-t]').forEach(el=>el.textContent=t(el.dataset.t));
   document.querySelectorAll('[data-mode]').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.mode===world.mode));b.disabled=controller.busy;b.title=t(b.dataset.mode+'Name');});
@@ -133,7 +133,7 @@ function render(){
   const displayedTarget=replayStep?pose(displayArm,replayStep.type==='move'?replayStep.q:displayArm.q).tip:targetPosition||(draft&&validJoints(a,draft)?pose(a,draft).tip:null);
   showCoordinates('tcp','currentPosition',pose(displayArm).tip,displayArm.id);showCoordinates('target-tcp','currentTarget',displayedTarget,displayArm.id);
   $('target-tcp').classList.toggle('invalid',!controller.running&&!!previewError);
-  document.querySelectorAll('[data-joint-name]').forEach(el=>el.textContent=words[language].jointNames[Number(el.dataset.jointName)]);
+  document.querySelectorAll('[data-joint-name]').forEach(el=>{const i=Number(el.dataset.jointName),name=words[language].jointNames[i],label='J'+(i+1)+' '+name;el.textContent=name;$('joint-'+i).setAttribute('aria-label',label);$('slider-'+i).setAttribute('aria-label',label);});
   document.querySelectorAll('#xyz-inputs input[type="range"]').forEach(el=>el.setAttribute('aria-label',t('coordinateSlider',{axis:el.dataset.axis})));
   $('preview-state').textContent=previewPlan?.collision&&!world.failure?t('collisionPreview',{reason:t(previewError)}):t(world.failure?'restartRequired':previewError||'previewShort');$('preview-state').className=world.failure||previewError?'error':'';
   $('open-number-pad').disabled=controller.busy||!!world.failure;$('open-number-pad').title=t('numberPad');$('open-number-pad').setAttribute('aria-label',t('numberPad'));

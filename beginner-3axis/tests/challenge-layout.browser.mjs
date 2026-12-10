@@ -16,6 +16,7 @@ try{
   await page.locator(`[data-robot-axes="${axes}"]`).click();
   for(const [width,height] of [[1024,768],[768,1024],[1180,820],[820,1180]])for(const lang of ['en','zh']){
    await page.setViewportSize({width,height});await page.locator('#language').selectOption(lang);
+   await fits('#brand-logo');assert.equal(await page.locator('#brand-logo').evaluate(img=>img.complete&&img.naturalWidth===225),true,'existing BNTA logo loads');assert.equal(await page.title(),lang==='en'?'BNTA Robot Lab':'BNTA 机器人实验室');
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
    for(const id of ['#stop','#record','#move','#add-move','#locations','#feedback'])await fits(id);
    assert.ok((await page.locator('#scene').boundingBox()).height>=200);
@@ -40,6 +41,7 @@ try{
  await replay(page);await page.waitForFunction(()=>document.querySelector('#timer-status').dataset.status==='timerFinished');
  for(const [width,height] of [[1024,768],[768,1024]])for(const lang of ['en','zh']){
   await page.setViewportSize({width,height});await page.locator('#language').selectOption(lang);for(const id of ['#playback-panel','#run','#pause','#export','#import','#feedback'])await fits(id);await screenshot(`program-${width}-${lang}.png`);
+  const help=await page.locator('.program-help summary').boundingBox();assert.ok(help.height>=44&&help.width>=44,'program help has a tablet-sized touch target');
  }
  await page.locator('#language').selectOption('en');await enterChallenge(page,'hard');
  for(const [width,height] of [[1024,768],[768,1024]])for(const lang of ['en','zh']){
