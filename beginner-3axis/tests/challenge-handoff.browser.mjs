@@ -19,7 +19,7 @@ try{
  const load=async steps=>{await page.locator('#file').setInputFiles({name:'handoff.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({version:1,mode:'hard',steps}))});await page.waitForFunction(()=>document.querySelector('#feedback').textContent.includes('Program restored'));};
  const route=referenceProgram('hard');
  // An awkward, offset pickup can be executed and recorded without snapping.
- await record(page);const start=initialWorld('hard'),q=ikTool([100,-127,103],start.arms[0].q,'nearest',[20,10,25]).q;
+ await record(page);const start=initialWorld('hard'),q=ikTool(start.source.map((v,i)=>v-start.arms[0].base[i]+[-30,3,3][i]),start.arms[0].q,'nearest',[20,10,25]).q;
  await act({type:'move',arm:'A',q,kind:'joints'});await act({type:'close',arm:'A'});assert.match(await page.locator('#checks').textContent(),/Holding: Arm A/);assert.equal(await page.locator('#step-count').textContent(),'2');assert.equal(await page.locator('#task-card').isVisible(),false);
  await page.screenshot({path:out+'/angled-pickup.png'});
  // Manual failure is saved, including the action which caused it.

@@ -1,9 +1,9 @@
-import { ChallengeController, initialWorld, armById, pose, limits, validJoints, solvePosition, planMove, clone, gripPoint, upgradeHandoffSteps } from './challenge-model.mjs?v=bnta-audit-1';
-import { createChallengeScene } from './challenge-scene.mjs?v=bnta-audit-1';
-import { text, words } from './challenge-i18n.mjs?v=bnta-audit-1';
+import { ChallengeController, initialWorld, armById, pose, limits, validJoints, solvePosition, planMove, clone, gripPoint, upgradeHandoffSteps } from './challenge-model.mjs?v=handoff-spacing-1';
+import { createChallengeScene } from './challenge-scene.mjs?v=handoff-spacing-1';
+import { text, words } from './challenge-i18n.mjs?v=handoff-spacing-1';
 import { CONFIG } from './model.mjs';
 import { ARM, toolReachFor } from './challenge-kinematics.mjs';
-import { createNumberPad } from './challenge-number-pad.mjs?v=bnta-audit-1';
+import { createNumberPad } from './challenge-number-pad.mjs?v=handoff-spacing-1';
 const $=id=>document.getElementById(id),KEY='bnta:robot-challenges:v1',challenges=['easy','medium','hard'],modes=['explore',...challenges];
 // Every visit is fresh. Remove only this app's legacy save, even if it is malformed.
 try{localStorage.removeItem(KEY);}catch{}
@@ -155,7 +155,7 @@ function render(){
   const positionsKey=world.mode+':'+language+(exploring?JSON.stringify(world.parts.map(p=>[p.id,p.owner,...p.position.map(v=>v.toFixed(1))])):'');
   if($('task-positions').dataset.value!==positionsKey){
     $('task-positions').dataset.value=positionsKey;$('task-positions').classList.toggle('exploring',exploring);
-    const positions=exploring?world.parts.map(p=>[t('block',{n:p.id})+(p.owner?' · '+t('held'):''),p.position]):[[t('source'),world.mode==='hard'?[-132,-130,100]:world.source],[t('destination'),world.mode==='hard'?[142,130,100]:world.destination],...(world.wall?[[t('slotCentre'),world.wall.centre]]:[]),...(world.mode==='hard'?[[t('transferA'),[-42,0,160]],[t('transferB'),[42,0,160]]]:[])];
+    const positions=exploring?world.parts.map(p=>[t('block',{n:p.id})+(p.owner?' · '+t('held'):''),p.position]):[[t('source'),gripPoint(world,'A',world.source,[1,0,0,0,1,0,0,0,1])],[t('destination'),gripPoint(world,'B',world.destination,world.destinationRotation)],...(world.wall?[[t('slotCentre'),world.wall.centre]]:[]),...(world.mode==='hard'?[[t('transferA'),[-42,0,160]],[t('transferB'),[42,0,160]]]:[])];
     $('task-positions').replaceChildren(...positions.map(([name,p])=>{const el=document.createElement('p'),label=document.createElement('strong'),values=document.createElement('span');label.textContent=name;values.textContent=formatPosition(p);el.append(label,document.createTextNode(' '),values);return el;}));
   }
   const programKey=JSON.stringify([controller.program,language,controller.index,controller.busy,controller.metrics.steps,controller.lastErrorIndex]);

@@ -43,15 +43,15 @@ function down(arm,p) { const local=transform(rotationFromEuler([0,0,-arm.yaw]),s
 export function initialWorld(mode='easy',exploreAxes=6) {
   if(!['explore','easy','medium','hard'].includes(mode))throw Error('mode');
   if(mode==='explore'&&![3,6].includes(exploreAxes))throw Error('axes');
-  const arms=[makeArm('A',mode==='explore'?exploreAxes:mode==='easy'?3:6,mode==='hard'?[-220,0,0]:[0,0,0])];
-  if(mode==='hard')arms.push(makeArm('B',6,[220,0,0],180));
+  const arms=[makeArm('A',mode==='explore'?exploreAxes:mode==='easy'?3:6,mode==='hard'?[-300,0,0]:[0,0,0])];
+  if(mode==='hard')arms.push(makeArm('B',6,[300,0,0],180));
   let source=[147,-85,80],destination=[147,85,80],size=[14,14,14],obstacles=[];
   if(mode==='medium') {
     source=[130,-100,110]; destination=[330,0,180]; size=[112,14,14];
     down(arms[0],[125,-120,170]);
     obstacles=slottedWall().panels;
   }
-  if(mode==='hard') { source=[-90,-130,100]; destination=[100,130,100]; size=[84,14,14]; down(arms[0],[-140,-150,170]); down(arms[1],[140,150,170]); }
+  if(mode==='hard') { source=[-430,-160,100]; destination=[430,160,100]; size=[84,14,14]; down(arms[0],[-380,-190,180]); down(arms[1],[380,190,180]); }
   const world={version:1,mode,arms,source,destination,destinationRotation:mode==='medium'?rotationFromEuler([-90,-30,90]):[...I],obstacles,wall:mode==='medium'?slottedWall():null,part:{position:[...source],rotation:[...I],size,owner:null,receiver:null,offset:null,relativeRotation:null},
     evidence:{picked:false,gate:false,slotEntry:false,handoff:false,delivered:false,jointMove:false},complete:false,failure:null};
   if(mode==='explore'){
@@ -62,9 +62,33 @@ export function initialWorld(mode='easy',exploreAxes=6) {
   return world;
 }
 export const armById=(world,id)=>world.arms.find(a=>a.id===id);
-export function gripPoint(world,id) {
+export function gripPoint(world,id,position=world.part.position,rotation=world.part.rotation) {
   const offset=world.mode==='hard'?[id==='A'?-42:42,0,0]:[0,0,0];
-  return add(world.part.position,transform(world.part.rotation,offset));
+  return add(position,transform(rotation,offset));
+}
+// One platform definition drives both the visible mesh and release detection.
+export function platformFor(world,destination=false){
+  const target=destination?world.destination:world.source,tilted=destination&&world.mode==='medium',c=Math.cos(Math.PI/6),s=Math.sin(Math.PI/6);
+  const rotation=tilted?[0,-1,0,c,0,-s,s,0,c]:[...I],normal=[rotation[2],rotation[5],rotation[8]],size=[world.part.size[0]+16,world.part.size[1]+16,6];
+  const partRotation=destination?world.destinationRotation:I;
+  const extent=world.part.size.reduce((sum,v,i)=>sum+Math.abs(normal.reduce((n,x,j)=>n+x*partRotation[j*3+i],0))*v/2,0);
+  const surface=target.map((v,i)=>v-normal[i]*extent),position=surface.map((v,i)=>v-normal[i]*size[2]/2);
+  return {position,rotation,size,surface,normal};
+}
+export function placementOnPlatform(part,platform){
+  const local=transform(transpose(platform.rotation),sub(part.position,platform.surface));
+  const normalExtent=part.size.reduce((sum,v,i)=>sum+Math.abs(platform.normal.reduce((n,x,j)=>n+x*part.rotation[j*3+i],0))*v/2,0);
+  const gap=local[2]-normalExtent;
+  // A small release-height allowance settles down onto the actual top face.
+  // Deep penetration, floating releases, and unstable overhangs are not hits.
+  if(gap < -2 || gap > 10)return null;
+  const position=[...part.position];position[2]-=gap/platform.normal[2];
+  const settled=transform(transpose(platform.rotation),sub(position,platform.surface));
+  if(Math.abs(settled[0])>platform.size[0]/2 || Math.abs(settled[1])>platform.size[1]/2)return null;
+  // Verify real box contact with a 0.2 mm top-face probe. A tilted part whose
+  // lowest corner misses the platform must not pass on its centre alone.
+  if(!boxesIntersect({...part,position},{position:platform.surface,rotation:platform.rotation,size:[...platform.size.slice(0,2),.2]}))return null;
+  return {position,gap};
 }
 function carry(world) {
   const part=world.part;if(!part.owner)return;
@@ -217,12 +241,6 @@ function dropPart(world,reason){
   const end=clone(start),bottom=bounds(end.part.position,end.part.rotation,end.part.size).min[2];end.part.position[2]-=Math.max(0,bottom);
   return {start,end,failure:reason,duration:Math.max(180,Math.sqrt(2*Math.max(0,bottom)/9810)*1000)};
 }
-function supportedAt(part,position){
-  // Contact area on the stand, not exact TCP matching. Tilt remains unrestricted
-  // as long as the part is close enough to rest on the support.
-  const b=bounds(part.position,part.rotation,part.size),bottom=b.min[2];
-  return Math.abs(part.position[0]-position[0])<=16&&Math.abs(part.position[1]-position[1])<=12&&Math.abs(bottom-(position[2]-part.size[2]/2))<=8;
-}
 export function applyAction(world,step) {
   if(world.failure)return {error:'restartRequired'};
   const next=clone(world),arm=armById(next,step.arm);if(!arm)return {error:'arm'};
@@ -260,12 +278,12 @@ export function applyAction(world,step) {
       next.part.owner=receiver.id;next.part.receiver=null;
       next.part.offset=transform(transpose(p.rotation),sub(next.part.position,p.tip));next.part.relativeRotation=multiply(transpose(p.rotation),next.part.rotation);next.evidence.handoff=true;
     }else if(next.part.owner===arm.id) {
-      const atSource=supportedAt(next.part,next.source),atDestination=next.mode==='medium'?distance(next.part.position,next.destination)<10:supportedAt(next.part,next.destination);
+      const atSource=placementOnPlatform(next.part,platformFor(next)),atDestination=placementOnPlatform(next.part,platformFor(next,true));
       if(!atSource&&!atDestination)return next.mode==='hard'?dropPart(next,'partDropped'):{error:'unsupported'};
       if(atDestination&&next.mode==='medium'&&Math.abs([0,3,6].reduce((s,i)=>s+next.part.rotation[i]*next.destinationRotation[i],0))<.98)return {error:'socketOrientation'};
       if(atDestination&&next.mode==='hard'&&(arm.id!=='B'||!next.evidence.handoff))return {error:'handoffOrder'};
       next.part.owner=null;next.part.offset=null;next.part.relativeRotation=null;
-      if(next.mode!=='medium')next.part.position[2]+=(atDestination?next.destination:next.source)[2]-next.part.size[2]/2-bounds(next.part.position,next.part.rotation,next.part.size).min[2];
+      next.part.position=(atDestination||atSource).position;
       if(atDestination)next.evidence.delivered=true;
     }
     arm.closed=false;arm.jawY=null;

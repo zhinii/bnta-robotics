@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {initialWorld,pose,applyAction,collision,graspContact,bounds,ChallengeController,gripperParts,solvePosition,atPose,planMove} from '../challenge-model.mjs';
+import {initialWorld,pose,applyAction,collision,graspContact,bounds,ChallengeController,gripperParts,solvePosition,atPose,planMove,gripPoint} from '../challenge-model.mjs';
 import {ikTool,transform,rotationFromEuler} from '../challenge-kinematics.mjs';
 import {boxesIntersect} from '../challenge-contact.mjs';
 import {referenceProgram} from './challenge-fixtures.mjs';
@@ -9,7 +9,7 @@ const through=(route,n)=>{let w=initialWorld('hard');for(const step of route.sli
 
 test('offset pickups at compound wrist angles use jaw contact, preserve the part pose and match visible jaw spacing',()=>{
  for(const attitude of [[0,0,25],[20,0,0],[0,20,0],[20,10,25],[0,0,50]]){
-  const w=initialWorld('hard'),arm=w.arms[0],q=ikTool([100,-127,103],arm.q,'nearest',attitude).q;assert.ok(q);arm.q=q;
+  const w=initialWorld('hard'),arm=w.arms[0],q=ikTool(w.source.map((v,i)=>v-arm.base[i]+[-30,3,3][i]),arm.q,'nearest',attitude).q;assert.ok(q);arm.q=q;
   assert.equal(collision(w),null);assert.ok(graspContact(arm,w.part));const before=structuredClone(w.part);
   const r=applyAction(w,{type:'close',arm:'A'});assert.ok(r.end,r.error);assert.equal(r.end.part.owner,'A');
   assert.deepEqual(r.end.part.position,before.position);assert.deepEqual(r.end.part.rotation,before.rotation);
@@ -19,7 +19,7 @@ test('offset pickups at compound wrist angles use jaw contact, preserve the part
 test('missing, too-wide and palm-only contacts cannot teleport the part into the jaws',()=>{
  const w=initialWorld('hard');assert.equal(graspContact(w.arms[0],w.part),null);const miss=applyAction(w,{type:'close',arm:'A'});assert.ok(miss.end);assert.equal(miss.end.part.owner,null);assert.equal(miss.end.arms[0].closed,true);
  for(const attitude of [[0,0,80],[0,0,90]]){
-  const arm=w.arms[0];arm.q=ikTool([100,-127,103],arm.q,'nearest',attitude).q;assert.ok(arm.q);assert.equal(graspContact(arm,w.part),null);
+  const arm=w.arms[0];arm.q=ikTool(w.source.map((v,i)=>v-arm.base[i]+[-30,3,3][i]),arm.q,'nearest',attitude).q;assert.ok(arm.q);assert.equal(graspContact(arm,w.part),null);
  }
  const p=pose(w.arms[0]);w.part.position=p.tip.map((v,i)=>v+transform(p.rotation,[0,0,23])[i]);assert.equal(graspContact(w.arms[0],w.part),null);assert.equal(collision(w),'partCollision');
 });
@@ -36,13 +36,13 @@ test('rotated collision boxes avoid AABB false positives and still detect real c
 });
 test('handoff accepts an offset, angled B grip and transfers without snapping the part',()=>{
  const route=referenceProgram('hard'),w=through(route,4),b=w.arms[1];
- b.q=ikTool([186,3,163],b.q,'nearest',[20,0,-160]).q;assert.ok(b.q);
+ b.q=ikTool([b.base[0]-34,3,163],b.q,'nearest',[20,0,-160]).q;assert.ok(b.q);
  assert.equal(collision(w),null);const r=applyAction(w,{type:'close',arm:'B'});assert.ok(r.end,r.error);
  const part=structuredClone(r.end.part),released=applyAction(r.end,{type:'open',arm:'A'});assert.ok(released.end,released.error);
  assert.equal(released.end.part.owner,'B');assert.deepEqual(released.end.part.position,part.position);assert.deepEqual(released.end.part.rotation,part.rotation);
 });
 test('placement accepts an offset on the stand, while unsupported release fails',()=>{
- const route=referenceProgram('hard');let w=through(route,11);const q=solvePosition(w.arms[1],[152,137,104]).q;assert.ok(q);w=applyAction(w,{type:'move',arm:'B',q,kind:'xyz'}).end;assert.ok(w);
+ const route=referenceProgram('hard');let w=through(route,11);const q=solvePosition(w.arms[1],gripPoint(w,'B',w.destination,w.destinationRotation).map((v,i)=>v+[10,7,4][i])).q;assert.ok(q);w=applyAction(w,{type:'move',arm:'B',q,kind:'xyz'}).end;assert.ok(w);
  const r=applyAction(w,{type:'open',arm:'B'});assert.ok(r.end,r.error);assert.equal(r.end.complete,true);assert.equal(r.end.part.position[0],w.part.position[0]);assert.equal(r.end.part.position[1],w.part.position[1]);assert.ok(Math.abs(bounds(r.end.part.position,r.end.part.rotation,r.end.part.size).min[2]-93)<.001);
  const unsupported=through(route,8);assert.equal(applyAction(unsupported,{type:'open',arm:'B'}).failure,'partDropped');
 });
