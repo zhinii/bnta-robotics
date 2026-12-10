@@ -1,4 +1,5 @@
-import {referencedObjects} from './clarification.mjs?v=fr5-20261210-1';
+import {referencedObjects} from './clarification.mjs?v=rulers-20261210-1';
+import {enforceRulerGoal,checkRulerOutcome} from './rulers.mjs?v=rulers-20261210-1';
 
 // A requested outcome is separate from a model's proposed sequence. In
 // particular, releasing HERE and carrying OUTSIDE a surface are different jobs.
@@ -30,6 +31,7 @@ export function taskGoal(question,scene,history=[]){
 }
 
 export function enforceTaskGoal(response,goal,scene,language='en'){
+  if(goal?.kind==='ruler-mark')return enforceRulerGoal(response,goal,scene,language);
   // Respect a question/refusal. Never turn a no-action answer into movement.
   if(!goal||!response.actions.length)return response;
   const actions=response.actions.map(a=>({...a}));
@@ -59,6 +61,7 @@ export function enforceTaskGoal(response,goal,scene,language='en'){
 
 export function checkTaskOutcome(goal,result){
   if(!goal)return;
+  if(goal.kind==='ruler-mark')return checkRulerOutcome(goal,result);
   const surface=goal.surface==='desk'?result.deskBounds:(()=>{const o=result.obstacles.find(o=>o.surface);return o&&{min:o.position.map((v,i)=>v-o.size[i]/2),max:o.position.map((v,i)=>v+o.size[i]/2)};})();
   if(!surface)throw Error('taskMismatch');
   const side={left:[0,-1],right:[0,1],front:[1,-1],back:[1,1]};

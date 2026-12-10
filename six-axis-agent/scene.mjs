@@ -1,9 +1,9 @@
-import {loadFR5,poseFR5,ghostFR5} from './fr5-model.mjs?v=fr5-20261210-1';
+import {loadFR5,poseFR5,ghostFR5} from './fr5-model.mjs?v=rulers-20261210-1';
 import * as THREE from 'three';
 import { OrbitControls } from '../beginner-3axis/vendor/three/examples/jsm/controls/OrbitControls.js';
-import { toolPose } from './kinematics.mjs?v=fr5-20261210-1';
-import { CATALOG, DESK, graspWidth } from './world.mjs?v=fr5-20261210-1';
-import {objectGeometry,gripperGeometry} from './shapes.mjs?v=fr5-20261210-1';
+import { toolPose } from './kinematics.mjs?v=rulers-20261210-1';
+import { CATALOG, DESK, RULERS, graspWidth } from './world.mjs?v=rulers-20261210-1';
+import {objectGeometry,gripperGeometry} from './shapes.mjs?v=rulers-20261210-1';
 
 export function createScene(container) {
   const scene=new THREE.Scene(); scene.background=new THREE.Color('#eeeee7');
@@ -130,7 +130,7 @@ export function createScene(container) {
     ruler.material.toneMapped=false;
     ruler.castShadow=false;ruler.receiveShadow=false;
   }
-  edgeRuler(deskFurniture,DESK.max[0]-DESK.min[0],(DESK.min[0]+DESK.max[0])/2,DESK.min[1]+1,.3,100);
+  edgeRuler(deskFurniture,RULERS.desk.length,RULERS.desk.zero+RULERS.desk.length/2,RULERS.desk.front,RULERS.desk.z,RULERS.desk.labelEvery);
   function schoolObject(id){
     if(CATALOG[id].container)return furniture(CATALOG[id]);
     const group=new THREE.Group(),item=CATALOG[id],c=item.color;station.add(group);
@@ -148,7 +148,7 @@ export function createScene(container) {
     for(const part of objectGeometry(object))partMesh(part,g);
     if(object.id==='organizer'){
       for(const x of [170,220])box(g,[1,l-16,.3],'#ac8b65',[x-object.position[0],0,h/2+.2]);
-      edgeRuler(g,w,0,-l/2+1,h/2+.4,50);
+      edgeRuler(g,RULERS.shelf.length,0,-l/2+1,h/2+.4,RULERS.shelf.labelEvery);
     }
     return g;
   }

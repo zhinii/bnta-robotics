@@ -1,14 +1,15 @@
-import { initialState, snapshot, applyStep, CATALOG, objectPosture, restingFace, objectLocation, previewSteps, inHolder, footprint, graspWidth } from './world.mjs?v=fr5-20261210-1';
-import { askAgent, validateConnection, DEFAULTS } from './agent.mjs?v=fr5-20261210-1';
-import { createScene } from './scene.mjs?v=fr5-20261210-1';
-import { createSpeech } from './speech.mjs?v=fr5-20261210-1';
-import { words, challenges } from './i18n.mjs?v=fr5-20261210-1';
-import { createTimedChallenge, formatChallengeTime } from './timed-challenge.mjs?v=fr5-20261210-1';
-import { precisionCommand } from './precision-command.mjs?v=fr5-20261210-1';
-import { setupKeyboardLayout } from './keyboard-layout.mjs?v=fr5-20261210-1';
-import deployment from './deployment.mjs?v=fr5-20261210-1';
-import { initializeConnection } from './connection.mjs?v=fr5-20261210-1';
-import {checkTaskOutcome,dropCompletion} from './task-intent.mjs?v=fr5-20261210-1';
+import { initialState, snapshot, applyStep, CATALOG, objectPosture, restingFace, objectLocation, previewSteps, inHolder, footprint, graspWidth } from './world.mjs?v=rulers-20261210-1';
+import { askAgent, validateConnection, DEFAULTS } from './agent.mjs?v=rulers-20261210-1';
+import { createScene } from './scene.mjs?v=rulers-20261210-1';
+import { createSpeech } from './speech.mjs?v=rulers-20261210-1';
+import { words, challenges } from './i18n.mjs?v=rulers-20261210-1';
+import { createTimedChallenge, formatChallengeTime } from './timed-challenge.mjs?v=rulers-20261210-1';
+import { precisionCommand } from './precision-command.mjs?v=rulers-20261210-1';
+import { setupKeyboardLayout } from './keyboard-layout.mjs?v=rulers-20261210-1';
+import deployment from './deployment.mjs?v=rulers-20261210-1';
+import { initializeConnection } from './connection.mjs?v=rulers-20261210-1';
+import {checkTaskOutcome,dropCompletion} from './task-intent.mjs?v=rulers-20261210-1';
+import {rulerCompletion} from './rulers.mjs?v=rulers-20261210-1';
 const serverMode=deployment?.mode==='school',hostedMode=deployment?.mode==='hosted',managedConnection=serverMode||hostedMode;
 
 const $=id=>document.getElementById(id);
@@ -229,7 +230,7 @@ function prepare(actions){
     return Promise.resolve({plan:{steps:undo.at(-1)},undoing:true});
   }
   return new Promise((resolve,reject)=>{
-    const planner=new Worker(new URL('./planner-worker.mjs?v=fr5-20261210-1',import.meta.url),{type:'module'});worker=planner;
+    const planner=new Worker(new URL('./planner-worker.mjs?v=rulers-20261210-1',import.meta.url),{type:'module'});worker=planner;
     const finish=()=>{clearTimeout(timer);planner.terminate();if(worker===planner){worker=null;workerReject=null;}};
     const timer=setTimeout(()=>{finish();reject(Error('planningTimeout'));},45000);
     workerReject=error=>{finish();reject(error);};
@@ -368,6 +369,7 @@ async function send(question){
       completion=last.type==='restore'?t('restoreDone'):items.length?items.map(o=>t(o.id===state.held?(technical?'postureHeld':'postureHeldSimple'):(technical?'posturePlaced':'posturePlacedSimple'),{object:name(o.id),posture:t('posture_'+restingFace(o)),angles:o.rpy.map(v=>Math.round(v)).join('°, ')+'°'})).join('\n'):t(key,vars);
     }
     if(!rotated&&response.actions.some(a=>a.target==='shelf'))completion=state.objects.filter(o=>touched.has(o.id)&&onShelf(o)&&!inHolder(state,o)).map(o=>t('placedOnShelf',{object:name(o.id)})).join('\n')||completion;
+    completion=rulerCompletion(response.goal,perception(),language)||completion;
     if(last.type!=='restore'&&last.type!=='undo'&&state.objects.some(o=>touched.has(o.id)&&onShelf(o))&&!/[?？]/u.test(completion))completion+='\n'+t('shelfFollowup');
     completion=dropCompletion(response.actions,perception(),language,initialHeld)||completion;
     intention?.remove();add('assistant',completion,{image:usedImage});

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {GLTFLoader} from '../beginner-3axis/vendor/three/examples/jsm/loaders/GLTFLoader.js';
-import {fk,ROBOT_SCALE} from './kinematics.mjs?v=fr5-20261210-1';
+import {fk,ROBOT_SCALE} from './kinematics.mjs?v=rulers-20261210-1';
 
 // The seven CAD assemblies stay in their manufacturer joint frames. Only a
 // uniform desk scale is applied; neither individual links nor caps are stretched.

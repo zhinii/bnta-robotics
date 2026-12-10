@@ -1,6 +1,7 @@
-import { validateActions } from './world.mjs?v=fr5-20261210-1';
-import { clarifyReference, CLARIFICATION_POLICY } from './clarification.mjs?v=fr5-20261210-1';
-import { taskGoal, enforceTaskGoal, OUTCOME_POLICY } from './task-intent.mjs?v=fr5-20261210-1';
+import { validateActions } from './world.mjs?v=rulers-20261210-1';
+import { clarifyReference, CLARIFICATION_POLICY } from './clarification.mjs?v=rulers-20261210-1';
+import { taskGoal, enforceTaskGoal, OUTCOME_POLICY } from './task-intent.mjs?v=rulers-20261210-1';
+import {rulerRequest,rulerProposal} from './rulers.mjs?v=rulers-20261210-1';
 
 export const DEFAULTS = { base: 'https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1', model: 'qwen3.8-flash' };
 export const RELAY = 'https://s52xzsn2ztf64.kimi.site/api/chat';
@@ -88,7 +89,8 @@ export function spatialReply(question,scene,language='en'){
   const object=found[0],name=language==='zh'?object.zh:object.name;
   if(!object.location)return null;
   const support=scene.objects.find(o=>o.id===object.support),place=object.location==='gripper'?(language==='zh'?'在我的夹爪里':'in my gripper'):object.location==='inside-holder'?(language==='zh'?'在笔筒里':'inside the pen holder'):object.onShelf?(language==='zh'?'在整理架上':'on the shelf'):object.location==='desk'?(language==='zh'?'在桌面上':'on the desk'):support?(language==='zh'?`在${support.zh}上`:`on ${support.name}`):(language==='zh'?'的位置还没有确认':'in a position I have not confirmed');
-  const location=language==='zh'?`${name}${place}。`:`The ${name} is ${place}.`;
+  let location=language==='zh'?`${name}${place}。`:`The ${name} is ${place}.`;
+  if(object.ruler)location+=language==='zh'?` 它的中心在尺上 ${object.ruler.centre} 毫米处。`:` Its centre is at the ${object.ruler.centre} mm mark on that surface’s ruler.`;
   if(!measuring)return {reply:location,actions:[]};
   const side=/\b(?:front|closest to (?:the )?(?:computer|laptop)|toward(?:s)? (?:the )?(?:computer|laptop|chair))\b|前面|前方|靠近.*(?:电脑|椅子)/iu.test(question)?'front':/\b(?:back|behind|wall)\b|后面|后方|墙/iu.test(question)?'back':/\bleft\b|左/iu.test(question)?'left':/\bright\b|右/iu.test(question)?'right':null;
   if(!side)return {reply:location+' '+(language==='zh'?'你想知道前面、后面、左边还是右边的空间？':'Which side shall I measure: front, back, left or right?'),actions:[]};
@@ -99,6 +101,9 @@ export function spatialReply(question,scene,language='en'){
 }
 export async function askAgent(connection, {question,language,history,scene,feedback,captureScene,retryTransport=true}, signal, fetcher=fetch) {
   const config=connection?.server===true?{server:true}:connection?.hosted===true?{hosted:true}:validateConnection(connection);
+  const ruler=rulerRequest(question,scene,history,language);
+  if(ruler?.actions)return ruler;
+  if(ruler?.direct&&!feedback)return rulerProposal(ruler.goal,scene,language);
   // Qualitative amounts are not measurements. Keep the task in conversation,
   // ask once, and let the next answer supply its missing parameter.
   const vagueAmount=/\b(?:nudge|slightly|a (?:little|tiny) (?:bit|amount)|a little|a bit|small (?:amount|step|distance))\b|稍微|挪一点|移动一点|挪一挪/iu.test(question);
@@ -113,8 +118,8 @@ export async function askAgent(connection, {question,language,history,scene,feed
     return {reply:(language==='zh'?'请说出你选择的物品名称；“好的”还不能告诉我是哪个。\n':'Which object do you mean? Please say its name; “yes” does not choose between those options.\n')+previous.slice(-1400),actions:[]};
   }
   const clarification=clarifyReference(question,scene,history,language);if(clarification)return clarification;
-  const goal=taskGoal(question,scene,history);
-  const intentContext={outcomePolicy:OUTCOME_POLICY,...(goal?{taskGoal:goal,dropAction:{type:'drop',object:goal.objects[0],target:'current',clearOf:goal.surface,edge:goal.edge}}:{})};
+  const goal=ruler?.goal||taskGoal(question,scene,history);
+  const intentContext={outcomePolicy:OUTCOME_POLICY,...(goal?{taskGoal:goal,...(goal.kind==='outside-surface'?{dropAction:{type:'drop',object:goal.objects[0],target:'current',clearOf:goal.surface,edge:goal.edge}}:{rulerInstructions:scene.rulerInstructions})}:{})};
   const messages=[{role:'system',content:SYSTEM},...history.slice(-6).map(m=>({role:m.role,content:m.content.slice(0,1400)})),
     {role:'user',content:JSON.stringify({question,language,scene,feedback,clarificationPolicy:CLARIFICATION_POLICY,...intentContext})}];
   let sceneImage=null;
