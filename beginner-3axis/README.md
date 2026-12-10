@@ -2,6 +2,8 @@
 
 The default `beginner-3axis/` entry is a bilingual challenge-only robot workspace. It contains no lesson sequence, vocabulary tour, quiz, prediction prompt or reflection flow. All three tasks run locally in the browser without AI or an API key.
 
+**FR5 workspace:** Open `beginner-3axis/fr5/` or the **FR5 ↗** link in the header. It contains a separate bilingual FR5 reference simulator, joint/XYZ preview, teach recording and timed playback, plus an authenticated read-only local SDK gateway. Physical motion is disabled. See [FR5 setup and limits](fr5/README.md).
+
 ## Explore and three challenges
 
 | Difficulty | Robot | Task |

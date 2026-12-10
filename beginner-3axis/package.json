@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test:fr5": "node --test tests/fr5.test.mjs",
+    "test:fr5:browser": "node tests/fr5.browser.mjs",
+    "fr5:mock": "node fr5/gateway/server.mjs --mock",
     "test": "node --test tests/*.test.mjs",
     "test:ipad": "node tests/challenge-ipad.browser.mjs",
     "test:dom": "node tests/challenge.dom.mjs",
