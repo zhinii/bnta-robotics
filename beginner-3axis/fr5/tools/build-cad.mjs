@@ -1,5 +1,5 @@
-// Offline build: node tools/build-cad.mjs <official-FR5-STEP> <occt-import-js-module>
-// Requires three (the project's installed version) and occt-import-js 0.0.23.
+// Offline build: node tools/build-cad.mjs <official-FR5-STEP> <occt-import-js-module> <meshoptimizer-module-URL>
+// Requires project Three.js, occt-import-js 0.0.23 and meshoptimizer 0.22.0.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
@@ -8,6 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {Matrix4,Vector3} from 'three';
 import {ConvexHull} from 'three/examples/jsm/math/ConvexHull.js';
 import {fk,PROFILE} from '../rig.mjs';
+import {compressCAD} from './compress-cad.mjs';
 const require=createRequire(import.meta.url),input=process.argv[2],modulePath=process.argv[3]||'occt-import-js';
 if(!input)throw Error('Provide the standard FR5-V6.0 Model.STEP source file.');
 const source=await fs.readFile(input),sourceHash=createHash('sha256').update(source).digest('hex');
@@ -37,7 +38,8 @@ for(const [link,assembly]of assemblies.entries()){
  const unique=new Map();for(const face of new ConvexHull().setFromPoints(points).faces){let edge=face.edge;do{const p=edge.head().point;unique.set(p.toArray().map(v=>v.toFixed(5)).join(','),p.toArray().map(v=>+v.toFixed(5)));edge=edge.next;}while(edge!==face.edge);}
  hulls.push([...unique.values()]);
 }
-gltf.buffers=[{byteLength:offset}];const bin=Buffer.concat(chunks),json=Buffer.from(JSON.stringify(gltf)),jsonPad=Buffer.alloc((4-json.length%4)%4,32),jsonChunk=Buffer.concat([json,jsonPad]),header=Buffer.alloc(20);header.writeUInt32LE(0x46546c67,0);header.writeUInt32LE(2,4);header.writeUInt32LE(12+8+jsonChunk.length+8+bin.length,8);header.writeUInt32LE(jsonChunk.length,12);header.writeUInt32LE(0x4e4f534a,16);const binHeader=Buffer.alloc(8);binHeader.writeUInt32LE(bin.length,0);binHeader.writeUInt32LE(0x004e4942,4);const glb=Buffer.concat([header,jsonChunk,binHeader,bin]);
+gltf.buffers=[{byteLength:offset}];const bin=Buffer.concat(chunks),json=Buffer.from(JSON.stringify(gltf)),jsonPad=Buffer.alloc((4-json.length%4)%4,32),jsonChunk=Buffer.concat([json,jsonPad]),header=Buffer.alloc(20);header.writeUInt32LE(0x46546c67,0);header.writeUInt32LE(2,4);header.writeUInt32LE(12+8+jsonChunk.length+8+bin.length,8);header.writeUInt32LE(jsonChunk.length,12);header.writeUInt32LE(0x4e4f534a,16);const binHeader=Buffer.alloc(8);binHeader.writeUInt32LE(bin.length,0);binHeader.writeUInt32LE(0x004e4942,4);const rawGLB=Buffer.concat([header,jsonChunk,binHeader,bin]);
+const {MeshoptEncoder,MeshoptDecoder}=await import(process.argv[4]||'meshoptimizer'),packed=await compressCAD(rawGLB,MeshoptEncoder,MeshoptDecoder),glb=packed.glb;
 await fs.writeFile(path.join(out,'fr5-standard.glb'),glb);await fs.writeFile(path.join(out,'collision-hulls.mjs'),'// Generated from the same standard FR5 STEP surfaces as fr5-standard.glb.\nexport const CAD_HULLS='+JSON.stringify(hulls)+';\n');
-const provenance={model:'FR5',variant:'standard',endEffector:'none',manufacturer:'FAIRINO',sourceURL:'https://fairino.support/download/FRCobots-V6.0%20STEP%20Models.zip',archiveSHA256:'1f6f28e7a62bfb70eab7066733c0f7bad0695a943597dcdda70261a0a4d0f392',archiveEntry:'FRCobots-V6.0 STEP Models/FR5-V6.0 Model.STEP',sourceSHA256:sourceHash,stepFileBytes:source.length,stepExportDate:'2024-11-14',conversion:{tool:'occt-import-js',version:'0.0.23',linearDeflectionMM:.35,angularDeflectionRadians:.4,units:'mm',cadToWorld:'[x,-z,y]',sourcePose:'six joints at zero',colours:'AP203 file has no colours; housing, cover and metal finishes assigned for presentation'},parts:7,solids:37,triangles,vertices,glbBytes:glb.length,glbSHA256:createHash('sha256').update(glb).digest('hex'),collisionHullVertices:hulls.map(h=>h.length),meshEvidence};
+const provenance={model:'FR5',variant:'standard',endEffector:'none',manufacturer:'FAIRINO',sourceURL:'https://fairino.support/download/FRCobots-V6.0%20STEP%20Models.zip',archiveSHA256:'1f6f28e7a62bfb70eab7066733c0f7bad0695a943597dcdda70261a0a4d0f392',archiveEntry:'FRCobots-V6.0 STEP Models/FR5-V6.0 Model.STEP',sourceSHA256:sourceHash,stepFileBytes:source.length,stepExportDate:'2024-11-14',conversion:{tool:'occt-import-js',version:'0.0.23',linearDeflectionMM:.35,angularDeflectionRadians:.4,units:'mm',cadToWorld:'[x,-z,y]',sourcePose:'six joints at zero',colours:'AP203 file has no colours; housing, cover and metal finishes assigned for presentation'},parts:7,solids:37,triangles,vertices,compression:packed.compression,glbBytes:glb.length,glbSHA256:createHash('sha256').update(glb).digest('hex'),collisionHullVertices:hulls.map(h=>h.length),meshEvidence};
 await fs.writeFile(path.join(out,'PROVENANCE.json'),JSON.stringify(provenance,null,2)+'\n');console.log(JSON.stringify({...provenance,meshEvidence:undefined},null,2));

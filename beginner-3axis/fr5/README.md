@@ -74,21 +74,21 @@ The staging output includes no access token, Python gateway or server source.
 
 The source is **`FRCobots-V6.0 STEP Models/FR5-V6.0 Model.STEP`**, selected from [FAIRINO’s official STEP archive](https://fairino.support/download/FRCobots-V6.0%20STEP%20Models.zip). The archive separately contains FR5-C and FR5-WML; neither is used. Source SHA-256: `d7a7e07f50a221dfba9ca807bc2a4241518fdfe162233b7c0d404341e78687be`.
 
-`assets/fr5-standard.glb` preserves all seven assemblies and 37 solids, using 85,146 triangles. The STEP surfaces are tessellated at 0.35 mm linear deflection / 0.4 rad angular deflection, with 16-bit indices where possible. This reduces the mesh from 5,249,008 to 2,388,424 bytes (54.5% smaller) and triangle count by 49.0%, without substituting primitive shapes or dropping CAD parts. The AP203 file has no colours; housing, joint-cover and metal finishes are presentation choices. See [CAD provenance](assets/PROVENANCE.json).
+`assets/fr5-standard.glb` preserves all seven assemblies, 37 solids and 85,146 triangles. The STEP tessellation remains 0.35 mm / 0.4 rad. Meshoptimizer compression reduces the latest file from 2,388,424 to **1,311,292 bytes (45.1% smaller)**, without removing parts or triangles or changing index order. Position values use 22-bit exponential precision and normals use 18-bit precision; measured maximum coordinate change after browser decoding is 0.0001221 mm. Joint transforms and collision hulls are unchanged. The local decoder adds 24,848 bytes and requires no CDN or additional network service. Compared with the initial 5,249,008-byte model, the current file is 75.0% smaller. The AP203 file has no colours; housing, joint-cover and metal finishes are presentation choices. See [CAD provenance](assets/PROVENANCE.json).
 
 The CAD file uses Y-up coordinates; conversion is `[x, -z, y]` into the application's Z-up, millimetre coordinate system. The assembly is stored at all-zero joint angles. Each rigid group is converted into its joint-local frame and articulated using `rig.mjs`. The shoulder, upper arm, forearm and wrist dimensions are 152, 425, 395, 102 and 102 mm. The last 100 mm runs **inside the robot from the sixth-joint origin to the mounting-flange face**; it is not a gripper or external tool offset. At zero angles the flange centre is [-820, -202, 50] mm. Source-envelope and flange-face checks are in `tests/fr5-cad.test.mjs`.
 
-Floor collision checks use convex hulls generated from the same CAD meshes. For a plane, hull support gives the same minimum height as the rendered vertices. Paths are sampled at ≤0.5° with 0.2 mm numerical floor tolerance. These checks do not implement full robot self-collision, obstacle perception or certified physical safety. Individual joint conventions, controller limits and calibration still require verification on the delivered FR5.
+Floor collision checks retain the uncompressed CAD convex hulls. Their plane extrema agree with the decoded rendered meshes within 0.0002 mm in the tested poses. Paths are sampled at ≤0.5° with 0.2 mm numerical floor tolerance. These checks do not implement full robot self-collision, obstacle perception or certified physical safety. Individual joint conventions, controller limits and calibration still require verification on the delivered FR5.
 
 Programs retain profile `fr5-standard-cad-flange-2` for the same robot rig and contain movement steps only. Optional tools are geometry and TCP settings; there are no open/close or IO actions. The separate educational challenges retain their own robots and tools.
 
-To rebuild the asset, install the offline conversion dependency `occt-import-js@0.0.23` alongside the project's Three.js 0.180.0, then run:
+To rebuild the asset, install `occt-import-js@0.0.23` and `meshoptimizer@0.22.0` alongside the project's Three.js 0.180.0, then run:
 
 ```powershell
-node fr5/tools/build-cad.mjs <path-to-standard-FR5-STEP> <path-to-occt-import-js-module>
+node fr5/tools/build-cad.mjs <path-to-standard-FR5-STEP> <path-to-occt-import-js-module> <file-URL-to-meshoptimizer/index.module.js>
 ```
 
-The builder verifies the source hash and seven assembly names before writing the GLB, collision hulls and provenance. Neither OpenCascade nor the source STEP archive needs to load on the iPad. If the CAD asset fails to load, the page reports it and disables movement; there is no placeholder-model fallback.
+The builder verifies the source hash and seven assembly names, then validates every compressed stream by decoding it before writing the GLB, collision hulls and provenance. `tools/verify-cad-compression.mjs <original.glb> <compressed.glb>` additionally compares the actual browser-loader output, including all positions, normals, indices, materials and joint transforms. Neither OpenCascade nor the source STEP archive loads on the iPad. If the CAD asset fails to load, the page reports it and disables movement; there is no placeholder-model fallback. The trusted built-in robot uses the bundled decoder; user-uploaded tool files still require uncompressed, geometry-only GLB as described above.
 
 ## Verification
 

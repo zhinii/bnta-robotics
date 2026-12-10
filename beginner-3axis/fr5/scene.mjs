@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {OrbitControls} from '../vendor/three/examples/jsm/controls/OrbitControls.js';
 import {GLTFLoader} from '../vendor/three/examples/jsm/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from '../vendor/three/examples/jsm/libs/meshopt_decoder.module.js';
 import {fk} from './profile.mjs?v=tcp-tools-1';
 import {createToolLayer} from './tool-scene.mjs';
 export function applyCadPose(root,q){const p=fk(q);root.traverse(node=>{const index=node.userData.linkIndex;if(!Number.isInteger(index))return;node.matrixAutoUpdate=false;if(index===0){node.matrix.identity();return;}const r=p.frames[index-1],v=p.origins[index-1];node.matrix.set(r[0],r[1],r[2],v[0],r[3],r[4],r[5],v[1],r[6],r[7],r[8],v[2],0,0,0,1);});root.updateMatrixWorld(true);}
@@ -16,7 +17,7 @@ export function createScene(host){
  let actual=null,ghost=null,ready=false,failed=false,disposed=false;
  host.dataset.modelState='loading';
  const ghostMaterial=new THREE.MeshBasicMaterial({color:0x3092df,transparent:true,opacity:.20,depthWrite:false});
- new GLTFLoader().loadAsync(new URL('./assets/fr5-standard.glb?v=tcp-tools-1',import.meta.url).href).then(result=>{if(disposed)return;actual=result.scene;let links=0,meshes=0;actual.traverse(o=>{if(Number.isInteger(o.userData.linkIndex))links++;if(o.isMesh){meshes++;o.castShadow=true;o.receiveShadow=true;}});if(links!==7||meshes!==37)throw Error('Unexpected FR5 CAD asset');ghost=actual.clone(true);ghost.traverse(o=>{if(o.isMesh){o.material=ghostMaterial;o.castShadow=false;o.receiveShadow=false;}});actual.visible=false;ghost.visible=false;scene.add(actual,ghost);ready=true;host.dataset.modelState='ready';}).catch(()=>{failed=true;host.dataset.modelState='error';});
+ new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL('./assets/fr5-standard.glb?v=compact-cad-1',import.meta.url).href).then(result=>{if(disposed)return;actual=result.scene;let links=0,meshes=0;actual.traverse(o=>{if(Number.isInteger(o.userData.linkIndex))links++;if(o.isMesh){meshes++;o.castShadow=true;o.receiveShadow=true;}});if(links!==7||meshes!==37)throw Error('Unexpected FR5 CAD asset');ghost=actual.clone(true);ghost.traverse(o=>{if(o.isMesh){o.material=ghostMaterial;o.castShadow=false;o.receiveShadow=false;}});actual.visible=false;ghost.visible=false;scene.add(actual,ghost);ready=true;host.dataset.modelState='ready';}).catch(()=>{failed=true;host.dataset.modelState='error';});
  let path=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0x3092df,transparent:true,opacity:.65}));scene.add(path);let pathKey='';
  const home=()=>{controls.minDistance=550;controls.target.set(-250,0,290);camera.position.set(-1250,-1350,1000);controls.update();};home();
  const resize=()=>{const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);};const observer=new ResizeObserver(resize);observer.observe(host);resize();

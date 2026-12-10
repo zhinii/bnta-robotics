@@ -23,8 +23,21 @@
   "solids": 37,
   "triangles": 85146,
   "vertices": 77050,
-  "glbBytes": 2388424,
-  "glbSHA256": "2845781ba47665d2e126b06a00b0a887c9230bf57ad358ab854162be0aed306a",
+  "compression": {
+    "library": "meshoptimizer",
+    "version": "0.22.0",
+    "extension": "EXT_meshopt_compression",
+    "uncompressedBytes": 2388424,
+    "uncompressedSHA256": "2845781ba47665d2e126b06a00b0a887c9230bf57ad358ab854162be0aed306a",
+    "positionBits": 22,
+    "normalBits": 18,
+    "maxPositionErrorMM": 0.0001220703125,
+    "maxNormalError": 0.000003814697265625,
+    "triangleCountUnchanged": true,
+    "indexOrderUnchanged": true
+  },
+  "glbBytes": 1311292,
+  "glbSHA256": "6d0cff4ca40924e1502bc737f96419b5d9c5f6ae4bd8a4cd2cbf91af33e2825c",
   "collisionHullVertices": [
     344,
     910,
