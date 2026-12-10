@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {initialWorld,pose,collision,atPose,applyAction,solvePosition,validateSequence,ChallengeController,distance,upgradeHandoffSteps} from '../challenge-model.mjs';
+import {initialWorld,pose,collision,atPose,applyAction,solvePosition,validateSequence,ChallengeController,distance,upgradeHandoffSteps,platformFor,placementOnPlatform} from '../challenge-model.mjs';
 import {words} from '../challenge-i18n.mjs';import {referenceProgram,solveAt} from './challenge-fixtures.mjs';
 import {rotationFromEuler} from '../challenge-kinematics.mjs';
 import {orientationError} from '../challenge-kinematics.mjs';
@@ -30,7 +30,7 @@ test('medium has a 264 mm upright square: varied angles fit and all four edges s
  assert.equal(Math.max(...w.obstacles.map(o=>o.max[2])),1500);assert.ok(solvePosition(w.arms[0],[430,0,1510]).error);
 });
 test('each difficulty uses the specified FR5 joints with XYZ controls in Easy and independent bases',()=>{assert.deepEqual(initialWorld('easy').arms.map(a=>a.q.length),[6]);assert.deepEqual(initialWorld('medium').arms.map(a=>a.q.length),[6]);assert.deepEqual(initialWorld('hard').arms.map(a=>a.q.length),[6,6]);for(const mode of ['easy','medium','hard'])assert.equal(collision(initialWorld(mode)),null);});
-for(const mode of ['easy','medium','hard'])test(mode+' records a solvable program and completes only through real execution',()=>{const c=new ChallengeController(mode),program=referenceProgram(mode);for(const step of program)c.add(step);assert.equal(c.world.complete,false);assert.equal(c.run().ok,true);assert.equal(c.world.complete,false);advance(c);assert.equal(c.world.complete,true);assert.equal(c.world.part.owner,null);assert.ok(distance(c.world.part.position,c.world.destination)<4);assert.equal(c.running,false);});
+for(const mode of ['easy','medium','hard'])test(mode+' records a solvable program and completes only through real execution',()=>{const c=new ChallengeController(mode),program=referenceProgram(mode);for(const step of program)c.add(step);assert.equal(c.world.complete,false);assert.equal(c.run().ok,true);assert.equal(c.world.complete,false);advance(c);assert.equal(c.world.complete,true);assert.equal(c.world.part.owner,null);const support=placementOnPlatform(c.world.part,platformFor(c.world,true));assert.ok(support,'placement must rest on the actual destination surface');assert.ok(Math.abs(support.gap)<.03);assert.equal(collision(c.world),null);assert.equal(c.running,false);});
 test('preview never mutates the live pose or part, and real wrist roll changes orientation',()=>{const w=initialWorld('medium'),before=structuredClone(w),q=[...w.arms[0].q];q[5]+=30;const preview=atPose(w,'A',q);assert.deepEqual(w,before);assert.ok(distance(pose(preview.arms[0]).tip,pose(w.arms[0]).tip)<1e-8);assert.notDeepEqual(pose(preview.arms[0]).rotation,pose(w.arms[0]).rotation);});
 test('XYZ preview translates the draft wrist pose without executing or drifting its attitude',()=>{
  const w=initialWorld('medium'),before=structuredClone(w),arm=w.arms[0],reference=[...arm.q];reference[5]+=30;const start=pose(arm,reference);let seed=reference;

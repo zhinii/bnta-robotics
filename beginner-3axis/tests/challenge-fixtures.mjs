@@ -14,8 +14,8 @@ export function referenceProgram(mode,exploreAxes=6){
   move('A',[420,0,200]);move('A',[420,0,32]);act({type:'close',arm:'A'});move('A',[420,0,200]);move('A',[300,0,200]);act({type:'open',arm:'A'});
   move('A',[460,-140,200]);move('A',[460,-140,32]);act({type:'close',arm:'A'});move('A',[460,-140,200]);act({type:'open',arm:'A'});
  }
- if(mode==='easy'){move('A',[294,-170,260]);move('A',w.source);act({type:'close',arm:'A'});move('A',[294,-170,240]);move('A',[294,170,240]);move('A',w.destination);act({type:'open',arm:'A'});}
- if(mode==='medium'){move('A',w.source);act({type:'close',arm:'A'});move('A',[220,-200,360]);move('A',[220,-160,360],[-90,0,90]);move('A',[340,0,360],[-90,0,90]);move('A',[480,0,360],[-90,0,90]);move('A',[500,0,360],[-90,0,90]);move('A',w.destination,[-90,-30,90]);act({type:'open',arm:'A'});}
+ if(mode==='easy'){move('A',[294,-170,260]);move('A',gripPoint(w,'A',w.source));act({type:'close',arm:'A'});move('A',[294,-170,240]);move('A',[294,170,240]);move('A',gripPoint(w,'A',w.destination));act({type:'open',arm:'A'});}
+ if(mode==='medium'){const y=52*Math.cos(Math.PI/6);move('A',gripPoint(w,'A',w.source));act({type:'close',arm:'A'});move('A',[220,-200,360]);move('A',[220,-160,360],[-90,0,90]);move('A',[340,0,400],[-90,0,90]);move('A',[340,y,400],[-90,-45,90]);move('A',[460,y,400],[-90,-45,90]);move('A',[460,y,420],[-90,-45,90]);move('A',[460,y,420],[-90,-30,90]);move('A',[480,0,400],[-90,-30,90]);move('A',gripPoint(w,'A',w.destination,w.destinationRotation),[-90,-30,90]);act({type:'open',arm:'A'});}
  if(mode==='hard'){const pickup=gripPoint(w,'A',w.source),place=gripPoint(w,'B',w.destination);move('A',pickup);act({type:'close',arm:'A'});move('A',[-240,0,320]);move('A',[-84,0,320]);move('B',[84,0,370],180);move('B',[84,0,320],180);act({type:'close',arm:'B'});act({type:'open',arm:'A'});move('A',[-84,0,370]);move('B',[240,0,320],180);move('B',place,180);act({type:'open',arm:'B'});}
  return steps;
 }

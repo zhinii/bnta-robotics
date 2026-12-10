@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/three/examples/jsm/controls/OrbitControls.js';
-import { pose, atPose, gripperParts, gripPoint, platformFor } from './challenge-model.mjs?v=fr5-challenges-1';
-import { text } from './challenge-i18n.mjs?v=fr5-challenges-1';
-import { createFR5, updateFR5 } from './challenge-fr5-scene.mjs?v=fr5-challenges-1';
+import { pose, atPose, gripperParts, gripPoint, pedestalFor } from './challenge-model.mjs?v=fr5-platforms-1';
+import { text } from './challenge-i18n.mjs?v=fr5-platforms-1';
+import { createFR5, updateFR5 } from './challenge-fr5-scene.mjs?v=fr5-platforms-1';
 const vec=p=>new THREE.Vector3(...p),Y=new THREE.Vector3(0,1,0);
 function material(color,ghost=false){return new THREE.MeshStandardMaterial({color,roughness:.45,metalness:.15,transparent:ghost,opacity:ghost?.3:1,depthWrite:!ghost,wireframe:ghost});}
 function orient(mesh,a,b){const d=vec(b).sub(vec(a));mesh.position.copy(vec(a).add(vec(b)).multiplyScalar(.5));mesh.scale.set(1,d.length(),1);mesh.quaternion.setFromUnitVectors(Y,d.normalize());}
@@ -23,7 +23,7 @@ export function createChallengeScene(host,language='en'){
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(3200,2800),material('#e3eaf0'));ground.position.z=-1;ground.receiveShadow=true;scene.add(ground);
   const grid=new THREE.GridHelper(2200,22,'#acbecd','#d4dfe7');grid.rotation.x=Math.PI/2;grid.position.z=.1;scene.add(grid);
   const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.minDistance=150;controls.maxDistance=3600;controls.maxPolarAngle=Math.PI*.49;
-  let worldGroup=new THREE.Group(),labels=new THREE.Group(),introLabels=new THREE.Group(),arms=[],ghosts=[],parts=[],partLabels=[],obstacleMeshes=[],wallMesh,collisionMarker,ghostPart,targetMarker,targetLine,targetLabel,lastPathKey='',mode='',armKey='',lang='',lastWorld=null;
+  let worldGroup=new THREE.Group(),labels=new THREE.Group(),introLabels=new THREE.Group(),arms=[],ghosts=[],parts=[],partLabels=[],obstacleMeshes=[],standMeshes=[],wallMesh,collisionMarker,ghostPart,targetMarker,targetLine,targetLabel,lastPathKey='',mode='',armKey='',lang='',lastWorld=null;
   scene.add(worldGroup,labels,introLabels);
   let autoFrame=true;controls.addEventListener('start',()=>{autoFrame=false;});
   function home(){
@@ -40,13 +40,14 @@ export function createChallengeScene(host,language='en'){
     }
   }
   function build(world,language){
-    release(worldGroup);release(labels);release(introLabels);arms=[];ghosts=[];obstacleMeshes=[];wallMesh=null;lastPathKey='';mode=world.mode;armKey=world.arms.map(a=>a.axes).join(',');lang=language;
+    release(worldGroup);release(labels);release(introLabels);arms=[];ghosts=[];obstacleMeshes=[];standMeshes=[];wallMesh=null;lastPathKey='';mode=world.mode;armKey=world.arms.map(a=>a.axes).join(',');lang=language;
     for(const arm of world.arms){const graph=armGraph(arm),ghost=armGraph(arm,true);worldGroup.add(graph.group,ghost.group);arms.push(graph);ghosts.push(ghost);if(world.mode==='hard'){const tag=pin(arm.id,arm.id==='A'?'#99601d':'#215fad');tag.position.copy(vec(arm.base));tag.position.z=25;worldGroup.add(tag);}}
     for(const [i,p] of (world.mode==='explore'?[]:[world.source,world.destination]).entries()){
-      const color=i?'#16885b':'#e78617',platform=platformFor(world,!!i),top=platform.position[2]-3;
-      const pillar=new THREE.Mesh(new THREE.CylinderGeometry(24,40,top,24),material('#a5b8c6'));pillar.rotation.x=Math.PI/2;pillar.position.set(p[0],p[1],top/2);pillar.castShadow=true;pillar.receiveShadow=true;worldGroup.add(pillar);
+      const color=i?'#16885b':'#e78617',{platform,pillar:column}=pedestalFor(world,!!i);
+      const columnGeometry=new THREE.CylinderGeometry(column.topRadius,column.bottomRadius,column.height,column.segments);columnGeometry.rotateX(Math.PI/2);const positions=columnGeometry.attributes.position;for(let n=0;n<positions.count;n++)if(positions.getZ(n)>0)positions.setZ(n,positions.getZ(n)+column.topSlopes[0]*positions.getX(n)+column.topSlopes[1]*positions.getY(n));columnGeometry.computeVertexNormals();
+      const pillar=new THREE.Mesh(columnGeometry,material('#a5b8c6'));pillar.position.set(...column.position);pillar.castShadow=true;pillar.receiveShadow=true;worldGroup.add(pillar);
       const target=new THREE.Mesh(new THREE.BoxGeometry(...platform.size),material(color));
-      target.position.copy(vec(platform.position));rotation(target,platform.rotation);target.castShadow=true;target.receiveShadow=true;worldGroup.add(target);
+      target.position.copy(vec(platform.position));rotation(target,platform.rotation);target.castShadow=true;target.receiveShadow=true;worldGroup.add(target);standMeshes.push({pillar,target,color});
       const ring=new THREE.Mesh(new THREE.TorusGeometry(world.mode==='easy'?30:45,2.5,10,48),new THREE.MeshBasicMaterial({color}));ring.position.set(p[0],p[1],2);worldGroup.add(ring);
       const mark=gripPoint(world,i?'B':'A',p,i?world.destinationRotation:platform.rotation);
       const halo=new THREE.Mesh(new THREE.TorusGeometry(11,1.4,8,32),new THREE.MeshBasicMaterial({color,depthTest:false}));halo.position.copy(vec(mark));worldGroup.add(halo);
@@ -79,6 +80,8 @@ export function createChallengeScene(host,language='en'){
     lastWorld=world;if(world.mode!==mode||world.arms.map(a=>a.axes).join(',')!==armKey||language!==lang)build(world,language);
     introLabels.visible=labels.visible=introVisible;targetLabel.visible=false;
     const hit=motion?.collision,shownTarget=hit?.q||target;
+    renderer.domElement.dataset.collisionSurface=hit?.platformIndex===undefined?'':String(hit.platformIndex);
+    standMeshes.forEach(({pillar,target,color},i)=>{const active=hit?.platformIndex===i;target.material.color.set(active?'#df2444':color);pillar.material.color.set(active?'#df2444':'#a5b8c6');});
     renderer.domElement.setAttribute('aria-label',text(language,'sceneLabel')+(hit?' · '+text(language,'collisionScene'):''));
     const changed=shownTarget&&world.arms.find(a=>a.id===selected).q.some((v,i)=>Math.abs(v-shownTarget[i])>.01);
     targetMarker.visible=targetLine.visible=Array.isArray(targetPosition)&&targetPosition.length===3&&targetPosition.every(Number.isFinite);

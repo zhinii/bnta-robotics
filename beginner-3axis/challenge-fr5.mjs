@@ -12,7 +12,7 @@ function flangeIK(target,seed,orientation=fk(seed).rotation){
  let q=[...seed];
  for(let k=0;k<160;k++){
   const p=fk(q),e=[...target.map((v,i)=>v-p.tip[i]),...orientationError(orientation,p.rotation).map(x=>x*100)];
-  if(Math.hypot(...e.slice(0,3))<.04&&Math.hypot(...e.slice(3))<.04)return q;
+  if(Math.hypot(...e.slice(0,3))<.004&&Math.hypot(...e.slice(3))<.004)return q;
   const cols=q.map((_,j)=>{const v=[...q];v[j]+=.01;const s=fk(v);return [...s.tip.map((x,i)=>(x-p.tip[i])/.01),...orientationError(s.rotation,p.rotation).map(x=>x*100/.01)];});
   const a=cols.map((c,i)=>cols.map((d,j)=>c.reduce((sum,v,k)=>sum+v*d[k],0)+(i===j?.12:0)));
   const delta=solve(a,cols.map(c=>c.reduce((sum,v,i)=>sum+v*e[i],0)));if(!delta)return null;

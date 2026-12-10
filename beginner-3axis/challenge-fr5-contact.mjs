@@ -15,7 +15,8 @@ export function hull(vertices,position=[0,0,0],rotation=I){
 }
 export function boxHull(box){const vertices=[];for(const x of [-.5,.5])for(const y of [-.5,.5])for(const z of [-.5,.5])vertices.push([x*box.size[0],y*box.size[1],z*box.size[2]]);return {...hull(vertices,box.position,box.rotation),box};}
 export function panelHull(panel){return panel.polygon?{...hull(panel.polygon.flatMap(([y,z])=>[[panel.planeX+panel.min[1],y,z],[panel.planeX+panel.max[1],y,z]])),panel}:boxHull({position:panel.min.map((v,i)=>(v+panel.max[i])/2),size:panel.max.map((v,i)=>v-panel.min[i]),rotation:I});}
-export function robotHulls(arm){const p=fk(arm.q),base=rotationFromEuler([0,0,arm.yaw]);return CAD_HULLS.map((vertices,i)=>hull(vertices,i?add(arm.base,transform(base,p.origins[i-1])):arm.base,i?multiply(base,p.frames[i-1]):base));}
+const poseCache=new Map();
+export function robotHulls(arm){const key=JSON.stringify([arm.base,arm.yaw,arm.q]);if(poseCache.has(key))return poseCache.get(key);const p=fk(arm.q),base=rotationFromEuler([0,0,arm.yaw]),shapes=CAD_HULLS.map((vertices,i)=>hull(vertices,i?add(arm.base,transform(base,p.origins[i-1])):arm.base,i?multiply(base,p.frames[i-1]):base));if(poseCache.size>=32)poseCache.delete(poseCache.keys().next().value);poseCache.set(key,shapes);return shapes;}
 export function intersects(a,b){
  if(a.box&&b.box)return boxesIntersect(a.box,b.box);
  if(a.box&&b.panel)return boxPanel(a.box.position,a.box.rotation,a.box.size,b.panel);

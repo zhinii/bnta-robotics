@@ -1,8 +1,8 @@
 // Deterministic challenge world. Degrees and millimetres throughout.
-import { HOME, LIMITS, toolPose, ikTool, validJoints as validFR5, CHALLENGE_PROFILE } from './challenge-fr5.mjs';
-import {robotHulls,boxHull,panelHull,intersects} from './challenge-fr5-contact.mjs';
+import { HOME, LIMITS, toolPose, ikTool, validJoints as validFR5, CHALLENGE_PROFILE } from './challenge-fr5.mjs?v=fr5-platforms-1';
+import {robotHulls,boxHull,panelHull,hull,intersects} from './challenge-fr5-contact.mjs?v=fr5-platforms-1';
 import { transform, multiply, rotationFromEuler } from './challenge-kinematics.mjs';
-import { slottedWall } from './challenge-wall.mjs?v=fr5-challenges-1';
+import { slottedWall } from './challenge-wall.mjs?v=fr5-platforms-1';
 import { boxesIntersect, jawContact } from './challenge-contact.mjs';
 export const clone = value => structuredClone(value);
 const I = [1,0,0,0,1,0,0,0,1];
@@ -49,8 +49,14 @@ export function initialWorld(mode='easy',exploreAxes=6) {
 }
 export const armById=(world,id)=>world.arms.find(a=>a.id===id);
 export function gripPoint(world,id,position=world.part.position,rotation=world.part.rotation) {
-  const offset=world.mode==='hard'?[id==='A'?-84:84,0,0]:[0,0,0];
-  return add(position,transform(rotation,offset));
+  // Grip the upper part of the workpiece so the fingers clear a solid stand.
+  const destination=distance(position,world.destination)<.01;
+  const offset=[world.mode==='hard'?(id==='A'?-84:84):world.mode==='medium'?(destination?52:112):0,0,14];
+  const point=add(position,transform(rotation,offset));
+  // An end grip lets the tilted part fall clear of the lower finger. The
+  // destination is a stable off-centre placement, with room to open above it.
+  if(world.mode==='medium'&&destination)point[2]+=60;
+  return point;
 }
 // One platform definition drives both the visible mesh and release detection.
 export function platformFor(world,destination=false){
@@ -60,6 +66,24 @@ export function platformFor(world,destination=false){
   const extent=world.part.size.reduce((sum,v,i)=>sum+Math.abs(normal.reduce((n,x,j)=>n+x*partRotation[j*3+i],0))*v/2,0);
   const surface=target.map((v,i)=>v-normal[i]*extent),position=surface.map((v,i)=>v-normal[i]*size[2]/2);
   return {position,rotation,size,surface,normal};
+}
+// Shared rendering/contact dimensions, including the tapered pedestal column.
+export function pedestalFor(world,destination=false){
+  const platform=platformFor(world,destination),target=destination?world.destination:world.source;
+  const underside=sub(platform.position,platform.normal.map(v=>v*platform.size[2]/2)),normal=platform.normal;
+  const height=underside[2]-(normal[0]*(target[0]-underside[0])+normal[1]*(target[1]-underside[1]))/normal[2],position=[target[0],target[1],height/2];
+  return {platform,pillar:{position,height,topSlopes:[-normal[0]/normal[2],-normal[1]/normal[2]],topRadius:24,bottomRadius:40,segments:24}};
+}
+export function standShapes(world){
+  if(world.mode==='explore')return [];
+  return [false,true].flatMap((destination,platformIndex)=>{
+    const {platform,pillar}=pedestalFor(world,destination),vertices=[];
+    for(const [radius,z]of [[pillar.bottomRadius,-pillar.height/2],[pillar.topRadius,pillar.height/2]])for(let i=0;i<pillar.segments;i++){
+      const a=i*2*Math.PI/pillar.segments,x=radius*Math.sin(a),y=-radius*Math.cos(a);
+      vertices.push([x,y,z+(z>0?pillar.topSlopes[0]*x+pillar.topSlopes[1]*y:0)]);
+    }
+    return [{shape:boxHull(platform),platformIndex,member:'top'},{shape:hull(vertices,pillar.position),platformIndex,member:'pillar'}];
+  });
 }
 export function placementOnPlatform(part,platform){
   const local=transform(transpose(platform.rotation),sub(part.position,platform.surface));
@@ -92,18 +116,21 @@ export function graspContact(arm,part){
   const p=pose(arm);return jawContact({...p,tip:[0,0,0]},{...part,position:sub(part.position,p.tip).map(v=>v/2),size:part.size.map(v=>v/2)});
 }
 export function collision(world,details=false){
- const hit=(error,point=null,extra={})=>details?{error,point,...extra}:error,parts=world.parts||[world.part],obstacles=world.obstacles.map(panelHull),partHulls=parts.map(boxHull),robots=[];
+ const hit=(error,point=null,extra={})=>details?{error,point,...extra}:error,parts=world.parts||[world.part],obstacles=world.obstacles.map(panelHull),partHulls=parts.map(boxHull),robots=[],stands=standShapes(world);
+ const standHit=(shape,stand,extra={})=>hit('platformCollision',shape.min.map((v,i)=>(Math.max(v,stand.shape.min[i])+Math.min(shape.max[i],stand.shape.max[i]))/2),{platformIndex:stand.platformIndex,standMember:stand.member,...extra});
  for(const arm of world.arms){
   if(!validJoints(arm,arm.q))return hit('limits');
   const links=robotHulls(arm),grips=gripperParts(arm).map(boxHull);robots.push({links,grips});
   for(let i=0;i<links.length;i++)for(let j=i+2;j<links.length;j++)if(intersects(links[i],links[j]))return hit('selfCollision',links[j].position);
   for(const shape of [...links.slice(1),...grips])if(shape.min[2]<-.2)return hit('table',[shape.position[0],shape.position[1],0]);
   for(const [obstacleIndex,obstacle] of obstacles.entries())for(const shape of [...links,...grips])if(intersects(shape,obstacle))return hit('obstacle',[world.wall?.planeX??shape.position[0],shape.position[1],shape.position[2]],{obstacleIndex});
+  for(const stand of stands)for(const shape of [...links,...grips])if(intersects(shape,stand.shape))return standHit(shape,stand);
   for(const [partIndex,part] of partHulls.entries())for(const shape of [...links,...grips])if(intersects(shape,part))return hit('partCollision',parts[partIndex].position,{partIndices:[partIndex]});
  }
  if(world.part.owner){const part=boxHull(world.part),partIndex=parts.indexOf(world.part);
   if(part.min[2]<-.01)return hit('table',world.part.position,{partIndices:[partIndex]});
   for(const [obstacleIndex,obstacle] of obstacles.entries())if(intersects(part,obstacle))return hit('partCollision',[world.wall?.planeX??world.part.position[0],world.part.position[1],world.part.position[2]],{obstacleIndex,partIndices:[partIndex]});
+  for(const stand of stands)if(intersects(part,stand.shape))return standHit(part,stand,{partIndices:[partIndex]});
   for(let i=0;i<parts.length;i++)if(i!==partIndex&&intersects(part,partHulls[i]))return hit('partCollision',parts[i].position,{partIndices:[i,partIndex]});
  }
  if(robots.length===2)for(const a of [...robots[0].links,...robots[0].grips])for(const b of [...robots[1].links,...robots[1].grips])if(intersects(a,b))return hit('armCollision',a.position);
@@ -119,11 +146,18 @@ export function planMove(world,id,q,kind='joints',{preview=false}={}) {
   if(world.failure)return {error:'restartRequired'};
   const arm=armById(world,id);if(!arm||!validJoints(arm,q))return {error:'limits'};
   if(world.part.receiver&&distance(arm.q,q)>.01)return preview?{error:'handoffLocked'}:dropPart(world,'handoffDropped');
-  const start=arm.q,n=Math.max(1,Math.ceil(Math.max(...q.map((v,i)=>Math.abs(v-start[i])))/.5)),samples=[],trace=[pose(arm).tip];
-  let crossed=world.evidence.gate,entering=world.evidence.slotEntry,previous=world.part.position,end;
+  const start=arm.q,n=Math.max(1,Math.ceil(Math.max(...q.map((v,i)=>Math.abs(v-start[i])))/.5)),samples=[],sampleFractions=[],trace=[pose(arm).tip];
+  const stands=standShapes(world),radii=[1600,1600,1150,750,650,550];
+  // Near thin platforms, limit surface travel to 2 mm per check. Bounds on
+  // joint-to-surface radii include the FR5, gripper and carried workpiece.
+  const travel=q.reduce((sum,v,i)=>sum+Math.abs(v-start[i])/n*Math.PI/180*radii[i],0);
+  let crossed=world.evidence.gate,entering=world.evidence.slotEntry,previous=world.part.position,end=world;
   for(let i=1;i<=n;i++) {
-    const next=atPose(world,id,start.map((v,k)=>v+(q[k]-v)*i/n)),moving=armById(next,id),hit=collision(next,true);trace.push(pose(moving).tip);
-    if(hit)return {error:hit.error,collision:{...hit,arm:id,q:[...moving.q],fraction:i/n},trace};
+    const currentArm=armById(end,id),shapes=stands.length?[...robotHulls(currentArm),...gripperParts(currentArm).map(boxHull),...(world.part.owner===id?[boxHull(end.part)]:[])]:[];
+    const near=stands.some(s=>shapes.some(a=>a.min.every((v,j)=>v-travel<s.shape.max[j]&&a.max[j]+travel>s.shape.min[j]))),substeps=near?Math.max(1,Math.ceil(travel/2)):1;
+    for(let substep=1;substep<=substeps;substep++){
+    const fraction=(i-1+substep/substeps)/n,next=atPose(world,id,start.map((v,k)=>v+(q[k]-v)*fraction)),moving=armById(next,id),hit=collision(next,true);trace.push(pose(moving).tip);
+    if(hit)return {error:hit.error,collision:{...hit,arm:id,q:[...moving.q],fraction},trace};
     const p=next.part.position;
     if(world.wall&&world.part.owner===id&&previous[0]<world.wall.planeX&&p[0]>=world.wall.planeX){
       const wall=world.wall,dx=p[1]-wall.centre[1],dz=p[2]-wall.centre[2];
@@ -133,14 +167,46 @@ export function planMove(world,id,q,kind='joints',{preview=false}={}) {
       }
     }
     if(world.wall&&world.part.owner===id){const b=bounds(next.part.position,next.part.rotation,next.part.size);if(entering&&b.min[0]>world.wall.planeX+world.wall.depth/2)crossed=true;if(b.max[0]<world.wall.planeX-world.wall.depth/2)entering=false;}
-    previous=p;end=next;if(!preview)samples.push(next);
+    previous=p;end=next;if(!preview){samples.push(next);sampleFractions.push(fraction);}
+    }
   }
   end.evidence.gate=crossed;end.evidence.slotEntry=entering;
   if(kind==='joints'&&arm.axes===6&&distance(start,q)>.1)end.evidence.jointMove=true;
-  return {samples,end,trace,duration:Math.max(250,Math.max(...q.map((v,i)=>Math.abs(v-start[i])))/55*1000)};
+  return {samples,sampleFractions,end,trace,duration:Math.max(250,Math.max(...q.map((v,i)=>Math.abs(v-start[i])))/55*1000)};
 }
 function success(world) {
   const e=world.evidence;world.complete=world.mode!=='explore'&&!world.failure&&e.delivered&&e.picked&&(world.mode!=='medium'||(e.gate&&e.jointMove))&&(world.mode!=='hard'||(e.handoff&&e.gate));return world;
+}
+// Gravity follows a vertical sweep to the FIRST solid surface, not a target
+// proximity radius. The same solid shapes stop the robot, carried part and drop.
+export function landingFor(world){
+  const part=clone(world.part),floorZ=part.position[2]-bounds(part.position,part.rotation,part.size).min[2];
+  const solids=[...standShapes(world),...world.obstacles.map(o=>({shape:panelHull(o)})),
+    ...world.arms.flatMap(a=>[...robotHulls(a),...gripperParts(a).map(boxHull)].map(shape=>({shape,robotId:a.id}))),
+    ...(world.parts||[world.part]).filter(p=>p!==world.part).map(p=>({shape:boxHull(p)}))];
+  const box=bounds(part.position,part.rotation,part.size);
+  const candidates=solids.filter(({shape})=>[0,1].every(i=>box.max[i]>shape.min[i]&&box.min[i]<shape.max[i])&&shape.min[2]<box.max[2]);
+  const hit=()=>{const p=boxHull(part);return candidates.find(s=>intersects(p,s.shape));};
+  let previous=part.position[2];
+  for(let z=previous;z>floorZ;){
+    z=Math.max(floorZ,z-1);part.position[2]=z;const contact=hit();
+    if(contact){let lo=z,hi=previous;for(let i=0;i<18;i++){part.position[2]=(lo+hi)/2;if(hit())lo=part.position[2];else hi=part.position[2];}part.position[2]=hi;return {position:part.position,platformIndex:contact.platformIndex,standMember:contact.member};}
+    previous=z;
+  }
+  return {position:part.position};
+}
+function releaseOnStand(world,id){
+  const start=clone(world),arm=armById(start,id);arm.closed=false;arm.jawY=null;
+  start.part.owner=null;start.part.offset=null;start.part.relativeRotation=null;
+  const landing=landingFor(start),end=clone(start);end.part.position=landing.position;
+  const supported=landing.standMember==='top'&&placementOnPlatform(end.part,platformFor(end,landing.platformIndex===1));
+  if(!supported)return world.mode==='hard'?dropPart(world,'partDropped'):{error:'unsupported'};
+  end.part.position=supported.position;
+  const destination=landing.platformIndex===1;
+  if(destination&&world.mode==='medium'&&Math.abs([0,3,6].reduce((s,i)=>s+end.part.rotation[i]*end.destinationRotation[i],0))<.98)return {error:'socketOrientation'};
+  if(destination&&world.mode==='hard'&&(id!=='B'||!world.evidence.handoff))return {error:'handoffOrder'};
+  end.evidence.delivered=destination;success(end);
+  return {start,end,settling:true,duration:Math.max(150,Math.sqrt(2*Math.max(0,start.part.position[2]-end.part.position[2])/9810)*1000)};
 }
 function putDown(world,id){
   const start=clone(world),arm=armById(start,id);arm.closed=false;arm.jawY=null;
@@ -164,8 +230,8 @@ function dropPart(world,reason){
   const start=clone(world);start.failure=reason;start.complete=false;start.evidence.delivered=false;
   start.part.owner=null;start.part.receiver=null;start.part.offset=null;start.part.relativeRotation=null;
   for(const arm of start.arms){arm.closed=false;arm.jawY=null;}
-  const end=clone(start),bottom=bounds(end.part.position,end.part.rotation,end.part.size).min[2];end.part.position[2]-=Math.max(0,bottom);
-  return {start,end,failure:reason,duration:Math.max(180,Math.sqrt(2*Math.max(0,bottom)/9810)*1000)};
+  const end=clone(start);end.part.position=landingFor(start).position;
+  return {start,end,failure:reason,duration:Math.max(180,Math.sqrt(2*Math.max(0,start.part.position[2]-end.part.position[2])/9810)*1000)};
 }
 export function applyAction(world,step) {
   if(world.failure)return {error:'restartRequired'};
@@ -204,13 +270,7 @@ export function applyAction(world,step) {
       next.part.owner=receiver.id;next.part.receiver=null;
       next.part.offset=transform(transpose(p.rotation),sub(next.part.position,p.tip));next.part.relativeRotation=multiply(transpose(p.rotation),next.part.rotation);next.evidence.handoff=true;
     }else if(next.part.owner===arm.id) {
-      const atSource=placementOnPlatform(next.part,platformFor(next)),atDestination=placementOnPlatform(next.part,platformFor(next,true));
-      if(!atSource&&!atDestination)return next.mode==='hard'?dropPart(next,'partDropped'):{error:'unsupported'};
-      if(atDestination&&next.mode==='medium'&&Math.abs([0,3,6].reduce((s,i)=>s+next.part.rotation[i]*next.destinationRotation[i],0))<.98)return {error:'socketOrientation'};
-      if(atDestination&&next.mode==='hard'&&(arm.id!=='B'||!next.evidence.handoff))return {error:'handoffOrder'};
-      next.part.owner=null;next.part.offset=null;next.part.relativeRotation=null;
-      next.part.position=(atDestination||atSource).position;
-      if(atDestination)next.evidence.delivered=true;
+      return releaseOnStand(next,arm.id);
     }
     arm.closed=false;arm.jawY=null;
   } else return {error:'command'};
@@ -245,7 +305,7 @@ export class ChallengeController {
   run(){if(this.busy)return {error:'busy'};if(!this.program.length)return {error:'empty'};this.clearMetrics();const checked=validateSequence(this.world.mode,this.program,this.world.arms[0].axes);if(checked.error){this.lastError=checked.error;this.lastErrorIndex=checked.index;this.metrics.status='timerInvalid';this.emit();return checked;}this.world=initialWorld(this.world.mode,this.world.arms[0].axes);this.lastError=null;this.lastErrorIndex=null;this.running=true;this.paused=false;this.metrics.status='timerRunning';this.index=0;this.startStep();this.emit();return {ok:true};}
   startStep(){if(this.index>=this.program.length){this.running=false;this.operation=null;this.metrics.status=this.world.mode==='explore'?'timerFinished':this.world.complete?'timerComplete':'timerIncomplete';this.verifiedProgram=this.world.complete?JSON.stringify(this.program):null;return;}const r=applyAction(this.world,this.program[this.index]);if(r.error){this.lastError=r.error;this.lastErrorIndex=this.index;this.stop();this.metrics.status='timerInvalid';return;}this.operation={...r,elapsed:0};if(r.start)this.world=clone(r.start);}
   tick(dt){if(!this.operation||this.paused||!Number.isFinite(dt))return;const op=this.operation,used=Math.max(0,Math.min(dt,100,op.duration-op.elapsed));op.elapsed+=used;if(this.running)this.metrics.elapsed+=used;const ratio=Math.min(1,op.elapsed/op.duration);
-    if(op.samples?.length)this.world=clone(op.samples[Math.min(op.samples.length-1,Math.floor(ratio*op.samples.length))]);
+    if(op.samples?.length){let lo=0,hi=op.samples.length-1;while(lo<hi){const mid=(lo+hi)>>1;if(op.sampleFractions[mid]<ratio)lo=mid+1;else hi=mid;}this.world=clone(op.samples[lo]);}
     if(op.failure||op.settling)this.world.part.position[2]=op.start.part.position[2]+(op.end.part.position[2]-op.start.part.position[2])*ratio*ratio;
     if(ratio===1){this.world=clone(op.end);this.operation=null;if(op.failure){this.lastError=op.failure;this.lastErrorIndex=this.running?this.index:null;this.running=false;this.paused=false;this.index=-1;this.metrics.status='timerFailed';this.verifiedProgram=null;}else if(this.running){const step=this.program[this.index];this.metrics.actions++;if(step.type==='move')this.metrics.moves++;this.metrics.steps.push({arm:step.arm,type:step.type,duration:op.duration});this.index++;this.startStep();}}this.emit();}
   pause(){if(this.running){this.paused=!this.paused;this.metrics.status=this.paused?'timerPaused':'timerRunning';this.emit();}}

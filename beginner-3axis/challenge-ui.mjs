@@ -1,10 +1,10 @@
-import { ChallengeController, initialWorld, armById, pose, limits, validJoints, solvePosition, planMove, clone, gripPoint, upgradeHandoffSteps } from './challenge-model.mjs?v=fr5-challenges-1';
-import { createChallengeScene } from './challenge-scene.mjs?v=fr5-challenges-1';
-import { text, words } from './challenge-i18n.mjs?v=fr5-challenges-1';
-import { CHALLENGE_PROFILE } from './challenge-fr5.mjs';
-import {loadFR5} from './challenge-fr5-scene.mjs?v=fr5-challenges-1';
+import { ChallengeController, initialWorld, armById, pose, limits, validJoints, solvePosition, planMove, clone, gripPoint, upgradeHandoffSteps } from './challenge-model.mjs?v=fr5-platforms-1';
+import { createChallengeScene } from './challenge-scene.mjs?v=fr5-platforms-1';
+import { text, words } from './challenge-i18n.mjs?v=fr5-platforms-1';
+import { CHALLENGE_PROFILE } from './challenge-fr5.mjs?v=fr5-platforms-1';
+import {loadFR5} from './challenge-fr5-scene.mjs?v=fr5-platforms-1';
 
-import { createNumberPad } from './challenge-number-pad.mjs?v=fr5-challenges-1';
+import { createNumberPad } from './challenge-number-pad.mjs?v=fr5-platforms-1';
 const $=id=>document.getElementById(id),KEY='bnta:robot-challenges:v1',challenges=['easy','medium','hard'],modes=['explore',...challenges];
 // Every visit is fresh. Remove only this app's legacy save, even if it is malformed.
 try{localStorage.removeItem(KEY);}catch{}
@@ -96,8 +96,8 @@ function refreshPreview(){
   else previewError=previewError||'numbers';
 }
 function preview(){previewKey='';render();}
-function execute(type){if(controller.busy)return say('busy',{},true);const step={arm:selected,type};if(type==='move'){if(!draft||!validJoints(arm(),draft))return say(previewError||'numbers',{},true);Object.assign(step,{q:[...draft],kind:controlMode});}pending=null;const r=controller.execute(step);if(!r.error){pending=clone(step);if(type==='move')introVisible=false;taskOpen=false;render();}report(r);}
-function addStep(type){if(controller.busy)return say('busy',{},true);const step={type,arm:selected};if(type==='move'){if(!draft||!validJoints(arm(),draft))return say('limits',{},true);Object.assign(step,{q:[...draft],kind:controlMode});}if(type==='handoff')return say('handoffSteps',{},true);if(report(controller.add(step))){rememberProgram();say('programAdded');}}
+function execute(type){if(controller.busy)return say('busy',{},true);const step={arm:selected,type};if(type==='move'){if(!draft||!validJoints(arm(),draft)||previewPlan?.collision)return say(previewError||'numbers',{},true);Object.assign(step,{q:[...draft],kind:controlMode});}pending=null;const r=controller.execute(step);if(!r.error){pending=clone(step);if(type==='move')introVisible=false;taskOpen=false;render();}report(r);}
+function addStep(type){if(controller.busy)return say('busy',{},true);const step={type,arm:selected};if(type==='move'){if(!draft||!validJoints(arm(),draft)||previewPlan?.collision)return say(previewError||'limits',{},true);Object.assign(step,{q:[...draft],kind:controlMode});}if(type==='handoff')return say('handoffSteps',{},true);if(report(controller.add(step))){rememberProgram();say('programAdded');}}
 function setRecording(on){
   if(controller.busy)return say('busy',{},true);
   if(on===recording)return;
@@ -139,7 +139,7 @@ function render(){
   $('preview-state').textContent=previewPlan?.collision&&!world.failure?t('collisionPreview',{reason:t(previewError)}):t(world.failure?'restartRequired':previewError||'previewShort');$('preview-state').className=world.failure||previewError?'error':'';
   $('open-number-pad').disabled=controller.busy||!!world.failure;$('open-number-pad').title=t('numberPad');$('open-number-pad').setAttribute('aria-label',t('numberPad'));
   numberPad?.update({context:t(selected==='A'?'armA':'armB')+' · '+t(controlMode==='xyz'?'xyzShort':'jointsShort'),warning:$('preview-state').textContent,error:!!previewError||!!world.failure});
-  for(const id of ['move','add-move'])$(id).disabled=controller.busy||(id==='move'&&!!world.failure)||!draft||!validJoints(a,draft);
+  for(const id of ['move','add-move'])$(id).disabled=controller.busy||(id==='move'&&!!world.failure)||!draft||!validJoints(a,draft)||!!previewPlan?.collision;
   document.querySelectorAll('#xyz-inputs input,#joint-inputs input,[data-action="open"],[data-action="close"]').forEach(el=>el.disabled=controller.busy||!!world.failure);
   $('record').disabled=controller.busy;$('record').setAttribute('aria-pressed',String(recording));$('record').textContent=t(recording?'finishRecord':'record');$('record').title=t('recordHelp');
   const metrics=controller.metrics;$('replay-time').textContent=(metrics.elapsed/1000).toFixed(2)+' s';$('replay-moves').textContent=metrics.moves+' / '+controller.program.filter(s=>s.type==='move').length;$('replay-actions').textContent=metrics.actions+' / '+controller.program.length;$('timer-status').textContent=t(metrics.status);$('timer-status').dataset.status=metrics.status;

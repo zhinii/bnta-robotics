@@ -29,7 +29,9 @@ try{
   for(const step of route){
    if(mode==='hard')await page.locator(`[data-arm="${step.arm}"]`).tap();
    if(step.type==='move'){await send('joints '+step.q.join(' '));await send('move');}else await send(step.type);
-   await page.waitForFunction(()=>!document.querySelector('#move').disabled);
+   // A blocked preview also disables Move; Record reflects animation busy state.
+   await page.waitForFunction(()=>!document.querySelector('#record').disabled);
+   assert.equal(await page.locator('#failure').isVisible(),false,mode+' '+step.type+' must finish without failure');
    assert.equal(await page.locator('#completion').isVisible(),false,'recording must never complete a challenge');
   }
   assert.equal(await page.locator('#step-count').textContent(),String(route.length));assert.equal(await page.locator('#replay-prompt').isVisible(),true);assert.equal(await page.locator('#next').isDisabled(),true);assert.equal(await page.locator('#replay-time').textContent(),'0.00 s');

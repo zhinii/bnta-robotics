@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {initialWorld,pose,applyAction,collision,graspContact,bounds,ChallengeController,gripperParts,solvePosition,atPose,planMove,gripPoint} from '../challenge-model.mjs';
+import {initialWorld,pose,applyAction,collision,graspContact,bounds,ChallengeController,gripperParts,solvePosition,atPose,planMove,gripPoint,landingFor} from '../challenge-model.mjs';
 import {transform,rotationFromEuler} from '../challenge-kinematics.mjs';
 import {boxesIntersect} from '../challenge-contact.mjs';
 import {referenceProgram,solveAt} from './challenge-fixtures.mjs';
 const advance=c=>{for(let n=0;n<10000&&c.busy;n++)c.tick(100);};
 const through=(route,n)=>{let w=initialWorld('hard');for(const step of route.slice(0,n)){const r=applyAction(w,step);assert.ok(r.end,r.error);w=r.end;}return w;};
 
-test('offset pickups at compound wrist angles use jaw contact, preserve the part pose and match visible jaw spacing',()=>{
+test('free-space offset pickups at compound wrist angles use jaw contact, preserve the part pose and match visible jaw spacing',()=>{
  for(const attitude of [[0,0,25],[20,0,0],[0,20,0],[20,10,25],[0,0,50]]){
-  const w=initialWorld('hard'),arm=w.arms[0],q=solveAt(arm,w.source.map((v,i)=>v+[-60,6,6][i]),attitude).q;assert.ok(q);arm.q=q;
+  const w=initialWorld('hard');w.part.position[2]+=80;const arm=w.arms[0],q=solveAt(arm,w.part.position.map((v,i)=>v+[-60,6,6][i]),attitude).q;assert.ok(q);arm.q=q;
   assert.equal(collision(w),null);assert.ok(graspContact(arm,w.part));const before=structuredClone(w.part);
   const r=applyAction(w,{type:'close',arm:'A'});assert.ok(r.end,r.error);assert.equal(r.end.part.owner,'A');
   assert.deepEqual(r.end.part.position,before.position);assert.deepEqual(r.end.part.rotation,before.rotation);
@@ -18,8 +18,9 @@ test('offset pickups at compound wrist angles use jaw contact, preserve the part
 });
 test('missing, too-wide and palm-only contacts cannot teleport the part into the jaws',()=>{
  const w=initialWorld('hard');assert.equal(graspContact(w.arms[0],w.part),null);const miss=applyAction(w,{type:'close',arm:'A'});assert.ok(miss.end);assert.equal(miss.end.part.owner,null);assert.equal(miss.end.arms[0].closed,true);
+ w.part.position[2]+=80;
  for(const attitude of [[0,0,80],[0,0,90]]){
-  const arm=w.arms[0];arm.q=solveAt(arm,w.source.map((v,i)=>v+[-60,6,6][i]),attitude).q;assert.ok(arm.q);assert.equal(graspContact(arm,w.part),null);
+  const arm=w.arms[0];arm.q=solveAt(arm,w.part.position.map((v,i)=>v+[-60,6,6][i]),attitude).q;assert.ok(arm.q);assert.equal(graspContact(arm,w.part),null);
  }
  const p=pose(w.arms[0]);w.part.position=p.tip.map((v,i)=>v+transform(p.rotation,[0,0,46])[i]);assert.equal(graspContact(w.arms[0],w.part),null);assert.equal(collision(w),'partCollision');
 });
@@ -54,8 +55,8 @@ test('a missing receiver grip replays up to the drop, with visible falling motio
  c.reset();assert.equal(c.world.failure,null);assert.equal(c.world.part.position[2],200);
 });
 test('stop cannot rescue a falling part; reset and replay start a new attempt',()=>{
- const c=new ChallengeController('hard'),route=referenceProgram('hard');c.world=through(route,4);
- assert.equal(c.execute({type:'open',arm:'A'}).ok,true);c.tick(50);c.stop();assert.equal(c.world.failure,'partDropped');assert.equal(c.world.part.owner,null);assert.ok(Math.abs(bounds(c.world.part.position,c.world.part.rotation,c.world.part.size).min[2])<.001);
+ const c=new ChallengeController('hard'),route=referenceProgram('hard');c.world=through(route,4);const landing=landingFor(c.world);
+ assert.equal(c.execute({type:'open',arm:'A'}).ok,true);c.tick(50);c.stop();assert.equal(c.world.failure,'partDropped');assert.equal(c.world.part.owner,null);assert.deepEqual(c.world.part.position,landing.position,'failed drop stops on the first solid surface');
  assert.equal(c.execute({type:'close',arm:'A'}).error,'restartRequired');c.program=route;assert.equal(c.run().ok,true);advance(c);assert.equal(c.complete,true);
 });
 

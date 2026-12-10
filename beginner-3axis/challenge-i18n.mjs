@@ -1,4 +1,5 @@
 const pairs = {
+ platformCollision:['Collision: the arm, gripper or carried part would hit a platform or its pedestal. Add a clearance waypoint.','碰撞：机械臂、夹爪或夹持的零件会撞到平台或台座。请增加避让路径点。'],
  modelLoading:['Loading FAIRINO FR5…','正在加载 FAIRINO FR5…'],modelError:['FR5 could not load. Reload to try again.','FR5 加载失败，请刷新重试。'],
  padOpenHelp:['Tap or press Enter to edit with the number pad.','点按或按回车键，用数字键盘编辑。'],padDecimal:['Decimal point','小数点'],
  numberPad:['Number pad','数字键盘'],padChoose:['Choose coordinate or joint','选择坐标或关节'],padEmpty:['Empty','空白'],padKeyboard:['Keyboard','系统键盘'],padBackspace:['Backspace','退格'],padSign:['Change sign','切换正负号'],padDecrease:['Decrease by {step} {unit}','减少 {step} {unit}'],padIncrease:['Increase by {step} {unit}','增加 {step} {unit}'],padCancel:['Cancel','取消'],padDone:['Done','完成'],padHint:['Preview only. Done keeps your values; use Move afterwards.','仅更新预览。“完成”保留数值，再按“立即移动”执行。'],
