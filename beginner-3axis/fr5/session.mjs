@@ -1,12 +1,12 @@
-import {PROFILE,HOME,validJoints,checkPath,fk,finiteVector} from './profile.mjs?v=tcp-tools-1';
+import {PROFILE,HOME,validJoints,checkPath,fk,finiteVector} from './profile.mjs?v=environment-1';
 import {bareTool,validateTool,validateOrigin} from './tooling.mjs';
 export const MAX_STEPS=100;
-export function parseProgram(value){
+export function parseProgram(value,{world=null,skipCollision=false}={}){
  if(!value||!['bnta.fr5.program/2','bnta.fr5.program/3'].includes(value.schema)||value.profile!==PROFILE||!validJoints(value.start?.q)||!Array.isArray(value.steps)||value.steps.length>MAX_STEPS)throw Error('invalidProgram');
  let tool,workspaceZero;try{tool=value.schema.endsWith('/2')?bareTool():validateTool(value.tool);workspaceZero=value.schema.endsWith('/2')?[0,0,0]:validateOrigin(value.workspaceZero);}catch{throw Error('invalidProgram');}
  let q=value.start.q;
- const steps=value.steps.map(s=>{if(s?.type!=='move'||!validJoints(s.q))throw Error('invalidProgram');if(checkPath(q,s.q,tool).error)throw Error('blockedProgram');q=s.q;return {type:'move',q:[...s.q]};});
- if(checkPath(value.start.q,value.start.q,tool).error)throw Error('blockedProgram');
+ const steps=value.steps.map(s=>{if(s?.type!=='move'||!validJoints(s.q))throw Error('invalidProgram');if(!skipCollision&&checkPath(q,s.q,tool,world).error)throw Error('blockedProgram');q=s.q;return {type:'move',q:[...s.q]};});
+ if(!skipCollision&&checkPath(value.start.q,value.start.q,tool,world).error)throw Error('blockedProgram');
  return {schema:'bnta.fr5.program/3',profile:PROFILE,tool,workspaceZero,start:{q:[...value.start.q]},steps};
 }
 export function validateTelemetry(s,now=Date.now()){
@@ -23,10 +23,10 @@ export class Session{
  startRecording(){if(this.busy)throw Error('busy');if(this.program.steps.length)throw Error('clearFirst');this.recording=true;this.program.start={q:[...this.q]};this.result='recording';}
  stopRecording(){this.recording=false;this.result='ready';}
  append(step){if(this.program.steps.length>=MAX_STEPS)throw Error('tooManySteps');this.program.steps.push(structuredClone(step));}
- move(q,speed=25){if(this.busy)throw Error('busy');const path=checkPath(this.q,q,this.tool);if(path.error)throw Error(path.error);if(this.recording&&this.program.steps.length>=MAX_STEPS)throw Error('tooManySteps');this.begin({type:'move',q:[...q]},speed);}
+ move(q,speed=25){if(this.busy)throw Error('busy');const path=checkPath(this.q,q,this.tool,this.world);if(path.error)throw Error(path.error);if(this.recording&&this.program.steps.length>=MAX_STEPS)throw Error('tooManySteps');this.begin({type:'move',q:[...q]},speed);}
  begin(step,speed){if(step.type!=='move'||!Number.isFinite(speed)||speed<=0||speed>45)throw Error('invalidProgram');const duration=Math.max(.15,Math.max(...step.q.map((v,i)=>Math.abs(v-this.q[i])))/speed);this.motion={step,from:[...this.q],time:0,duration};}
- run(speed=25){if(this.busy)throw Error('busy');const p=parseProgram(this.program);if(!p.steps.length)throw Error('emptyProgram');if(!Number.isFinite(speed)||speed<=0||speed>45)throw Error('invalidProgram');if(checkPath(this.q,p.start.q,this.tool).error)throw Error('blockedProgram');this.stopRecording();this.elapsed=0;this.completed=0;this.moves=0;this.result='running';this.speed=speed;this.queue=[{type:'move',q:p.start.q,setup:true},...p.steps];this.next();}
- next(){if(!this.queue)return;const s=this.queue.shift();if(!s){this.queue=null;this.result='complete';return;}const error=checkPath(this.q,s.q,this.tool).error;if(error){this.stop();this.result=error;return;}this.begin(s,this.speed);}
+ run(speed=25){if(this.busy)throw Error('busy');const p=parseProgram(this.program,{world:this.world});if(!p.steps.length)throw Error('emptyProgram');if(!Number.isFinite(speed)||speed<=0||speed>45)throw Error('invalidProgram');if(checkPath(this.q,p.start.q,this.tool,this.world).error)throw Error('blockedProgram');this.stopRecording();this.elapsed=0;this.completed=0;this.moves=0;this.result='running';this.speed=speed;this.queue=[{type:'move',q:p.start.q,setup:true},...p.steps];this.next();}
+ next(){if(!this.queue)return;const s=this.queue.shift();if(!s){this.queue=null;this.result='complete';return;}const error=checkPath(this.q,s.q,this.tool,this.world).error;if(error){this.stop();this.result=error;return;}this.begin(s,this.speed);}
  tick(dt){if(this.paused||!this.motion)return;dt=Math.max(0,Math.min(.1,dt));const m=this.motion,used=Math.min(dt,m.duration-m.time);if(this.queue)this.elapsed+=used;m.time+=used;const u=Math.min(1,m.time/m.duration);this.q=m.from.map((v,i)=>v+(m.step.q[i]-v)*u);
   if(u<1)return;this.motion=null;
   if(this.queue){if(!m.step.setup){this.completed++;this.moves++;}this.next();}

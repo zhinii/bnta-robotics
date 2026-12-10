@@ -27,6 +27,26 @@ Programs use `bnta.fr5.program/3` and include the exact tool configuration and w
 
 Floor previews/checks include the tool's transformed bounding box. Gaps can therefore be conservative. This does not add robot self-collision, tool-to-robot contact detection, or physical safety protection. In read-only monitoring, the displayed TCP is calculated from measured flange pose plus the local tool offset, **not** read as the controller's configured TCP. No `SetToolCoord`, zeroing, calibration or motion command is sent to the controller.
 
+## Environment and portable workspaces
+
+Open **Environment** to upload STL, OBJ or geometry-only GLB equipment, or **Add box** for a simple fixture/wall. Select an object and edit XYZ/Rx/Ry/Rz using the same iPad number pad. All environment placement is in the fixed robot-base frame, independent of the display workspace zero. Uploads are centered in X/Y with minimum Z at zero; source mesh-to-mesh placement is retained. Choose units and scale before positioning. GLB defaults to metres; STL/OBJ default to millimetres. STEP requires conversion first.
+
+**Lock position** protects the selected object's settings; **Check collisions** can be disabled for explicitly decorative geometry. Edits are locked while moving, recording or monitoring. Environment changes invalidate previous playback results. Objects are static fixtures, not graspable/dynamic bodies. There are limits of 12 objects / 400,000 environment triangles, 20 MiB / 200,000 triangles per file and a 15 m object diagonal.
+
+Collision previews use the actual moving CAD link and selected tool triangles against uploaded geometry, accelerated by the bundled three-mesh-bvh 0.9.2. Openings remain open. Solid-containment probes cover disconnected mesh components. The path checker bounds vertex travel by joint arcs and recursively refines potentially colliding intervals; a 0.01 mm wall crossing with clear endpoints is tested. The environment clearance is 0.25 mm, with up to 0.1 mm extra conservative interval refinement. The involved object and planned arm turn red, and manual movement/playback are blocked before execution. An already-overlapping editing state must be fixed by repositioning/removing the object before moving. Fixed mounting base, self-collision and tool-to-robot contact remain excluded; floor checks retain the previous CAD-hull/tool-box method. This is nominal mesh simulation, not sensing or certified hardware protection.
+
+**Save workspace** (Environment or Program) downloads `BNTA-FR5-workspace.json`, schema `bnta.fr5.workspace/1`. It contains current and planned joints, control mode, program, tool/TCP and workspace zero, object transforms and collision/lock flags, saved tool profiles, camera, simulation speed, language, and embedded original model files. Assets are deduplicated by SHA-256, limited to 50 MiB of decoded models. No connection token or hardware connection is included. **Load workspace** validates hashes, schemas, file geometry and dimensions before replacing the scene; a corrupt file leaves the current workspace intact. Imported tool profiles merge into the local tool library. Loading always leaves motion stopped and clears execution results, including when restoring an overlapping scene for editing. Reloading the page still starts fresh; save the file first to keep the environment.
+
+The smaller **Export program** JSON remains available and references custom tool files by hash. Use **Save workspace** to move the complete setup to another device without uploading those files separately.
+
+## From recordings to real FR5 movements
+
+**Export waypoints CSV** saves an integration-review table: sequence, start/move role, and J1–J6 in degrees. The program JSON additionally carries tool/TCP and workspace-zero metadata. Neither file is a controller-native job, and the environment mesh is not sent to the robot as movement instructions.
+
+A commissioned postprocessor must map those nominal joint values to the delivered controller's verified joint conventions, select the calibrated tool and work-coordinate IDs, set payload and speed/acceleration/blending, and validate the approach to the recorded start. It can then generate an appropriate controller Lua job or call official SDK `MoveJ` instructions. Simulation degrees/second and playback duration are not FAIRINO speed percentages or a physical cycle-time prediction. All moves in this app interpolate joints even when their target was entered as XYZ; they must not silently become `MoveL` straight-line moves. No gripper/IO actions are recorded.
+
+FAIRINO documents [MoveJ joint movement](https://manual.fairino.support/latest/SDKManual/PythonRobotMovement.html) and [Lua upload / ProgramLoad / ProgramRun](https://manual.fairino.support/latest/SDKManual/PythonRobotWebAPPProgramUse.html). This release supplies the portable workspace, program and CSV handoff, but does not invent an unverified native Lua dialect or enable physical motion. The gateway remains read-only until commissioning against the purchased robot and its actual SDK/firmware.
+
 ## Run the local gateway with mock readings
 
 Requires Node 20+ (tested with Node 24). From `beginner-3axis` in PowerShell:
@@ -93,11 +113,11 @@ The builder verifies the source hash and seven assembly names, then validates ev
 ## Verification
 
 ```powershell
-node --test tests/fr5.test.mjs tests/fr5-cad.test.mjs tests/fr5-tools.test.mjs
+node --test tests/fr5.test.mjs tests/fr5-cad.test.mjs tests/fr5-tools.test.mjs tests/fr5-environment.test.mjs
 python -m unittest discover -s fr5/gateway -p test_readonly.py
 ```
 
-`tests/fr5.browser.mjs`, `tests/fr5-cad.browser.mjs` and `tests/fr5-tools.browser.mjs` use Playwright + installed Edge. Set `BNTA_PLAYWRIGHT_PATH` to a Playwright module if it is not installed locally; set `BNTA_PREVIEW_URL` to the mock gateway and `BNTA_SCREENSHOTS` for evidence. The test uses only mock token `bnta-fr5-local-mock-preview-only`; never use this public test token with a controller.
+`tests/fr5.browser.mjs`, `tests/fr5-cad.browser.mjs` `tests/fr5-tools.browser.mjs` and `tests/fr5-environment.browser.mjs` use Playwright + installed Edge. Set `BNTA_PLAYWRIGHT_PATH` to a Playwright module if it is not installed locally; set `BNTA_PREVIEW_URL` to the mock gateway and `BNTA_SCREENSHOTS` for evidence. The test uses only mock token `bnta-fr5-local-mock-preview-only`; never use this public test token with a controller.
 
 TCP convention reference: [FAIRINO tool-coordinate settings](https://manual.fairino.support/latest/SDKManual/PythonRobotCommonSettings.html). Those controller-setting methods are documented for future commissioning; this release does not call them.
 

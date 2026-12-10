@@ -15,7 +15,7 @@ export function createToolLayer(scene,camera,controls,canvas,host){
  canvas.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];});
  canvas.addEventListener('pointerup',e=>{if(!picking||!q||!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;const r=canvas.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);actual.updateMatrixWorld(true);const hit=ray.intersectObject(actual,true)[0];if(hit){const p=localPoint(fk(q),hit.point.toArray());setPick(false);callback?.(p);}});
  return {
-  setTool,setPick,get picking(){return picking;},onPick(fn){callback=fn;},
+  get model(){return actual;},setTool,setPick,get picking(){return picking;},onPick(fn){callback=fn;},
   setZero(v){origin.position.set(...v);origin.visible=v.some(x=>Math.abs(x)>.001);},
   focus(){if(!q)return;const v=new THREE.Vector3(...tcpPose(q,tool).tip);controls.minDistance=80;controls.target.copy(v);camera.position.copy(v).add(new THREE.Vector3(-260,-300,220));controls.update();},
   update(joints,target,check,visible){q=joints;planned=target;actual.visible=current.visible=visible;ghost.visible=preview.visible=visible&&!!target&&target.some((v,i)=>Math.abs(v-joints[i])>.05);label.hidden=!visible;if(!visible)return;pose(actual,fk(joints));pose(current,tcpPose(joints,tool));if(target){const previewQ=check?.error&&check.q?check.q:target;pose(ghost,fk(previewQ));pose(preview,tcpPose(previewQ,tool));const color=check?.error?0xc83d39:0x3292df;ghostMaterial.color.setHex(color);preview.children[0].material.color.setHex(color);}},

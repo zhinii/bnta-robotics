@@ -32,9 +32,10 @@ export function checkPose(q,tool){
  if(toolFloorCollision(p,tool))return 'toolFloorCollision';
  return null;
 }
-export function checkPath(from,to,tool){
+export function checkPath(from,to,tool,world=null){
  if(!validJoints(from)||!validJoints(to))return {error:'jointLimit',q:to,path:[]};
  const count=Math.max(2,Math.ceil(Math.max(...to.map((v,i)=>Math.abs(v-from[i])))/.5)),path=[];
- for(let i=0;i<=count;i++){const q=from.map((v,j)=>v+(to[j]-v)*i/count);path.push(tcpPose(q,tool).tip);const error=checkPose(q,tool);if(error)return {error,q,path};}
+ let previous=from;
+ for(let i=0;i<=count;i++){const q=from.map((v,j)=>v+(to[j]-v)*i/count);path.push(tcpPose(q,tool).tip);const error=checkPose(q,tool);if(error)return {error,q,path};const hit=world&&(i===0?world.check(q):world.sweep(previous,q));if(hit)return {...hit,q:hit.q||q,path};previous=q;}
  return {error:null,q:to,path};
 }

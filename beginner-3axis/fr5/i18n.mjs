@@ -1,5 +1,6 @@
 import {text as labText} from '../challenge-i18n.mjs';
 import {toolStrings} from './tool-i18n.mjs';
+import {environmentStrings} from './environment-i18n.mjs';
 export const strings={
   "title": [
     "FR5 workspace",
@@ -402,5 +403,5 @@ export const strings={
     "FR5 CAD 模型加载失败，请刷新重试。"
   ]
 };
-Object.assign(strings,toolStrings);
+Object.assign(strings,toolStrings,environmentStrings);
 export function text(lang,key,vars){const value=strings[key]?.[lang==='zh'?1:0];return value??labText(lang,key,vars);}

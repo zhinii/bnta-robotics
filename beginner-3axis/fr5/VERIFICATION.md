@@ -34,3 +34,21 @@ Automated checks: **34 FR5 Node tests + 3 Python adapter tests**, plus the brows
 Scripts: `tests/fr5.test.mjs`, `tests/fr5-cad.test.mjs`, `tests/fr5-tools.test.mjs`, `tests/fr5.browser.mjs`, `tests/fr5-cad.browser.mjs`, `tests/fr5-tools.browser.mjs`, and `fr5/gateway/test_readonly.py`. Compression comparison: `fr5/tools/verify-cad-compression.mjs`. The compression-release screenshots are in workspace `test-artifacts/fr5-compact`; staging output is `test-artifacts/fr5-frcap-compact`. Joint movement, floor-blocked preview, TCP editing, uploads, saved-tool selection, program replay and EN/ZH tablet layouts were exercised again with the compressed asset. Screenshots were visually inspected.
 
 Hardware commissioning remains separate: confirm the delivered standard FR5 revision and SDK, compare joint and flange readings with its WebApp, and validate calibration and limits before adding supervised physical motion. Browser Stop is not an emergency stop.
+
+## Environment and workspace release — 2026-12-10
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Uploaded environment | PASS | Uploaded binary STL, OBJ and geometry-only GLB through Environment; GLB selected metres and the other formats millimetres. Three objects appeared in the selector and scene. |
+| Positioning and locking | PASS | On the tablet number pad, set the OBJ to X−497, Y−102, Z450. The object turned red and Move was disabled. Set Y400 to clear it; Lock position disabled coordinate editing, and unlocking restored it. |
+| Mesh collisions | PASS | Actual FR5 CAD and probe meshes hit an obstacle; the bare flange clears the probe-only obstacle. Tests include rotation, whole-solid containment, disconnected solids in one mesh, decorative geometry exclusion, and a usable model opening. |
+| Swept collision | PASS | A 0.1 mm test body at a 1000 mm radius crosses a 0.01 mm wall between clear endpoints only 0.5° apart. The path is rejected. Manual and replay paths also block with the actual FR5 geometry. |
+| Portable file | PASS | Saved three environment objects plus an uploaded tool, nonzero workspace origin and a recorded move. Opened it in a separate browser context with empty storage. Geometry, tool, coordinates, language and program restored; playback completed. Identical tool/environment assets were embedded once. |
+| Invalid/blocked workspace | PASS | Corrupted embedded model bytes: rejection retained object list and current position. A valid overlapping editing state restored stopped, with a red collision warning; Move and Replay could not execute it. |
+| Replay invalidation | PASS | Added a fixture after successful replay; completion, elapsed time and counters reset. Restoring a workspace never restores completion or running state. |
+| Waypoint handoff | PASS | Export CSV contained recorded J1=5°, remaining joint values, sequence and start/move roles. UI and documentation state this is integration data, not a runnable controller job. |
+| Tablet UI | PASS, emulated | English landscape 1024×768 and Chinese portrait 768×1024; on-page coordinate pad, visible 3D scene and file actions. Screenshots inspected. Native iPad Safari remains untested. |
+| Regression | PASS | 42 Node tests, 3 Python read-only adapter tests; existing movement, CAD and tool browser journeys still pass. No controller movement routes were added. |
+| FRCap frontend staging | PASS, staging only | Export includes the environment modules and bundled BVH library/license. Actual controller packaging/installation remains untested. |
+
+Environment scripts: `tests/fr5-environment.test.mjs` and `tests/fr5-environment.browser.mjs`. Screenshots: workspace `test-artifacts/fr5-environment`. The robot GLB and source CAD remain unchanged by this feature.
