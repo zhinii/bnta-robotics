@@ -9,7 +9,7 @@ const geometry=new Float32Array([0,0,0,.04,0,0,0,.03,.1]),gltf={asset:{version:'
 try{
  const context=await browser.newContext({viewport:{width:1024,height:768},hasTouch:true,isMobile:true}),page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  if(process.env.BNTA_HTTP_FALLBACK)await context.addInitScript(()=>{Object.defineProperty(crypto,'subtle',{value:undefined});Object.defineProperty(crypto,'randomUUID',{value:undefined});});
- const ready=async()=>{await page.waitForFunction(()=>document.querySelector('#scene').dataset.modelState==='ready');};
+ const ready=async()=>{await page.waitForFunction(()=>document.querySelector('#scene').dataset.modelState==='ready');await page.locator('#tcp-label').waitFor({state:'visible'});};
  const edit=async(selector,value,cancel=false)=>{await page.locator(selector).click();assert.equal(await page.locator('#pad-value').getAttribute('inputmode'),'none');await page.locator('#pad-keyboard').click();await page.locator('#pad-value').fill(String(value));await page.locator(cancel?'#pad-cancel':'#pad-done').click();};
  const pos=()=>page.locator('#actual-position').textContent(),joints=()=>page.locator('#fields input[type=number]').evaluateAll(els=>els.map(el=>el.value));
  await page.goto(url);await ready();assert.equal(await page.locator('#tcp-label').isVisible(),true);const q=await joints(),flange=await pos();
