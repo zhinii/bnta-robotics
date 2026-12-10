@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
-import {enterChallenge,record} from './challenge-browser-helpers.mjs';
+import {enterChallenge,record,waitPreview} from './challenge-browser-helpers.mjs';
 const {chromium}=await import(process.env.BNTA_PLAYWRIGHT_PATH||'playwright');
 const browser=await chromium.launch({channel:'msedge',headless:true});
 const out=process.env.BNTA_SCREENSHOTS||'../../test-artifacts/number-pad';await mkdir(out,{recursive:true});
@@ -30,7 +30,7 @@ try{
  await page.locator('#pad-cancel').tap();assert.equal(await pad.isVisible(),false);assert.equal(await page.locator('#target-tcp').textContent(),original.replace('Planned position','计划位置'));
  await page.locator('#language').selectOption('en');await page.setViewportSize({width:1024,height:768});
  await page.locator('#axis-x').tap();await put(0,'294');await put(1,'-170');await put(2,'80');
- assert.match(await page.locator('#pad-status').textContent(),/first blocked position/);assert.match(await page.locator('#scene canvas').getAttribute('aria-label'),/first blockage/);
+ await waitPreview(page);assert.match(await page.locator('#pad-status').textContent(),/first blocked position/);assert.match(await page.locator('#scene canvas').getAttribute('aria-label'),/first blockage/);
  await page.screenshot({path:out+'/collision-preview.png'});
  await put(2,'260.5');await page.locator('#pad-minus').tap();assert.equal(await entry.inputValue(),'259.5');await page.locator('#pad-plus').tap();assert.equal(await entry.inputValue(),'260.5');
  await page.locator('#pad-backspace').tap();assert.equal(await entry.inputValue(),'');assert.equal(await page.locator('#pad-done').isDisabled(),true);await key('2');await key('6');await key('0');await key('.');await key('5');await page.locator('#pad-backspace').tap();assert.equal(await entry.inputValue(),'260.');assert.equal(await page.locator('#axis-z').inputValue(),'260');

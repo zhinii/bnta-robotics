@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/three/examples/jsm/controls/OrbitControls.js';
-import { pose, atPose, gripperParts, gripPoint, pedestalFor } from './challenge-model.mjs?v=fr5-platforms-1';
-import { text } from './challenge-i18n.mjs?v=fr5-platforms-1';
-import { createFR5, updateFR5 } from './challenge-fr5-scene.mjs?v=fr5-platforms-1';
+import { pose, atPose, gripperParts, gripPoint, pedestalFor } from './challenge-model.mjs?v=fr5-responsive-1';
+import { text } from './challenge-i18n.mjs?v=fr5-responsive-1';
+import { createFR5, updateFR5 } from './challenge-fr5-scene.mjs?v=fr5-responsive-1';
 const vec=p=>new THREE.Vector3(...p),Y=new THREE.Vector3(0,1,0);
 function material(color,ghost=false){return new THREE.MeshStandardMaterial({color,roughness:.45,metalness:.15,transparent:ghost,opacity:ghost?.3:1,depthWrite:!ghost,wireframe:ghost});}
 function orient(mesh,a,b){const d=vec(b).sub(vec(a));mesh.position.copy(vec(a).add(vec(b)).multiplyScalar(.5));mesh.scale.set(1,d.length(),1);mesh.quaternion.setFromUnitVectors(Y,d.normalize());}
@@ -76,7 +76,7 @@ export function createChallengeScene(host,language='en'){
     for(const [axis,end,color]of [['X',[80,0,0],'#c86255'],['Y',[0,80,0],'#4b9d77'],['Z',[0,0,80],'#5382c4']]){const arrow=new THREE.ArrowHelper(vec(end).normalize(),vec([0,0,0]),80,color,8,4);worldGroup.add(arrow);const tag=label(axis,color);tag.scale.set(20,14,1);tag.position.copy(vec(end));labels.add(tag);}
     home();
   }
-  function update(world,{language='en',selected='A',target=null,targetPosition=null,error=false,motion=null,introVisible=true}={}){
+  function update(world,{language='en',selected='A',target=null,targetPosition=null,error=false,checking=false,motion=null,introVisible=true}={}){
     lastWorld=world;if(world.mode!==mode||world.arms.map(a=>a.axes).join(',')!==armKey||language!==lang)build(world,language);
     introLabels.visible=labels.visible=introVisible;targetLabel.visible=false;
     const hit=motion?.collision,shownTarget=hit?.q||target;
@@ -85,14 +85,14 @@ export function createChallengeScene(host,language='en'){
     renderer.domElement.setAttribute('aria-label',text(language,'sceneLabel')+(hit?' · '+text(language,'collisionScene'):''));
     const changed=shownTarget&&world.arms.find(a=>a.id===selected).q.some((v,i)=>Math.abs(v-shownTarget[i])>.01);
     targetMarker.visible=targetLine.visible=Array.isArray(targetPosition)&&targetPosition.length===3&&targetPosition.every(Number.isFinite);
-    if(targetMarker.visible){const color=error?'#df2444':'#1677dc';targetMarker.position.copy(vec(targetPosition));targetMarker.traverse(o=>{if(o.isMesh)o.material.color.set(color);});const path=motion?.trace||[pose(world.arms.find(a=>a.id===selected)).tip,targetPosition],key=JSON.stringify(path);if(key!==lastPathKey){lastPathKey=key;targetLine.geometry.dispose();targetLine.geometry=new THREE.BufferGeometry().setFromPoints(path.map(vec));targetLine.computeLineDistances();}targetLine.material.color.set(color);}
+    if(targetMarker.visible){const color=error?'#df2444':checking?'#bf8015':'#1677dc';targetMarker.position.copy(vec(targetPosition));targetMarker.traverse(o=>{if(o.isMesh)o.material.color.set(color);});const path=motion?.trace||[pose(world.arms.find(a=>a.id===selected)).tip,targetPosition],key=JSON.stringify(path);if(key!==lastPathKey){lastPathKey=key;targetLine.geometry.dispose();targetLine.geometry=new THREE.BufferGeometry().setFromPoints(path.map(vec));targetLine.computeLineDistances();}targetLine.material.color.set(color);}
     collisionMarker.visible=!!hit?.point;if(collisionMarker.visible)collisionMarker.position.copy(vec(hit.point));
     obstacleMeshes.forEach((mesh,i)=>mesh.material.color.set(hit?.obstacleIndex===i?'#df2444':'#7c94a8'));
     if(wallMesh){wallMesh.material.color.set(hit?.obstacleIndex!==undefined?'#df2444':'#68859d');wallMesh.material.opacity=hit?.obstacleIndex!==undefined ? .38 : .24;}
-    world.arms.forEach((a,i)=>{updateArm(arms[i],a);ghosts[i].group.visible=a.id===selected&&!!changed;if(a.id===selected&&shownTarget){updateArm(ghosts[i],a,shownTarget);ghosts[i].group.traverse(o=>{if(o.material){o.material.color.set(error?'#df2444':'#308dcb');o.material.opacity=error ? .5 : .32;}});}});
+    world.arms.forEach((a,i)=>{updateArm(arms[i],a);ghosts[i].group.visible=a.id===selected&&!!changed;if(a.id===selected&&shownTarget){updateArm(ghosts[i],a,shownTarget);ghosts[i].group.traverse(o=>{if(o.material){o.material.color.set(error?'#df2444':checking?'#bf8015':'#308dcb');o.material.opacity=error ? .5 : .32;}});}});
     (world.parts||[world.part]).forEach((p,i)=>{parts[i].position.copy(vec(p.position));rotation(parts[i],p.rotation);parts[i].material.color.set(world.failure||hit?.partIndices?.includes(i)?'#df2444':p.color||'#edab39');if(partLabels[i])partLabels[i].position.set(p.position[0],p.position[1],p.position[2]+35);});
     ghostPart.visible=!!changed&&world.part.owner===selected;
-    if(ghostPart.visible){const next=atPose(world,selected,shownTarget);ghostPart.position.copy(vec(next.part.position));rotation(ghostPart,next.part.rotation);ghostPart.material.color.set(error?'#df2444':'#308dcb');}
+    if(ghostPart.visible){const next=atPose(world,selected,shownTarget);ghostPart.position.copy(vec(next.part.position));rotation(ghostPart,next.part.rotation);ghostPart.material.color.set(error?'#df2444':checking?'#bf8015':'#308dcb');}
   }
   function size(){const w=host.clientWidth,h=host.clientHeight;if(w&&h){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();if(mode&&autoFrame)home();}}
   const observer=new ResizeObserver(size);observer.observe(host);let frame;

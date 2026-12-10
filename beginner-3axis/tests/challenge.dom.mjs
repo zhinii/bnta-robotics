@@ -1,3 +1,4 @@
+import {createPlanner} from '../challenge-planner.mjs';
 import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {registerHooks} from 'node:module';import {JSDOM} from 'jsdom';
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');assert.equal(html,readFileSync(new URL('../challenge.html',import.meta.url),'utf8'));
 const dom=new JSDOM(html,{url:'http://localhost/beginner-3axis/',pretendToBeVisual:true}),w=dom.window;
@@ -7,6 +8,7 @@ w.HTMLCanvasElement.prototype.getContext=()=>null;
 const hook=registerHooks({resolve(s,c,next){return s==='three'?{url:new URL('../vendor/three/build/three.module.js',import.meta.url).href,shortCircuit:true}:next(s,c);}});
 localStorage.setItem('bnta:robot-challenges:v1',JSON.stringify({version:1,challengeRevision:2,passed:['easy','medium'],mode:'hard',language:'zh',programs:{easy:[{type:'open',arm:'A'}]}}));
 localStorage.setItem('other-app','keep');
+globalThis.Worker=class {constructor(){this.plan=createPlanner();}postMessage({id,request}){setTimeout(()=>{if(this.closed)return;const result=this.plan(request,progress=>this.onmessage?.({data:{id,progress}}));this.onmessage?.({data:{id,result}});},0);}terminate(){this.closed=true;}};
 await import('../challenge-ui.mjs');hook.deregister();
 const $=id=>document.getElementById(id),click=selector=>document.querySelector(selector).click();
 assert.equal(document.title,'BNTA Robot Lab');assert.equal($('brand-logo').getAttribute('src'),'./bnta-tree.png');assert.equal($('brand-logo').alt,'BNTA');
@@ -14,12 +16,13 @@ assert.equal($('command'),null);assert.equal($('command-form'),null);assert.equa
 assert.equal(document.querySelector('[data-mode="explore"]').getAttribute('aria-pressed'),'true');assert.equal($('step-count').textContent,'0');assert.equal(document.documentElement.lang,'en');assert.equal(localStorage.getItem('bnta:robot-challenges:v1'),null);assert.equal(localStorage.getItem('other-app'),'keep');
 assert.equal(document.querySelector('[data-mode="medium"]').disabled,false);assert.equal(document.querySelector('[data-mode="hard"]').disabled,false);
 assert.equal($('task-card').hidden,true);click('#task-toggle');assert.equal($('task-card').hidden,false);click('#task-toggle');
-const before=$('tcp').textContent;click('[data-control="xyz"]');$('axis-x').value='350';$('axis-x').dispatchEvent(new w.Event('input'));assert.equal($('tcp').textContent,before);click('#add-move');assert.equal($('step-count').textContent,'1');
+const ready=async()=>{for(let n=0;$('preview-state').getAttribute('aria-busy')==='true';n++){assert.ok(n<200,'preview resolves');await new Promise(r=>setTimeout(r,5));}};
+const before=$('tcp').textContent;click('[data-control="xyz"]');$('axis-x').value='350';$('axis-x').dispatchEvent(new w.Event('input'));assert.equal($('tcp').textContent,before);await ready();click('#add-move');assert.equal($('step-count').textContent,'1');
 $('language').value='zh';$('language').dispatchEvent(new w.Event('change'));assert.equal(document.documentElement.lang,'zh');assert.match($('target-tcp').textContent,/计划位置/);
 assert.equal(document.title,'BNTA 机器人实验室');for(let i=0;i<6;i++){const label='J'+(i+1)+' '+document.querySelector('[data-joint-name="'+i+'"]').textContent;assert.equal($('joint-'+i).getAttribute('aria-label'),label);assert.equal($('slider-'+i).getAttribute('aria-label'),label);}
-click('[data-robot-axes="3"]');assert.equal(document.querySelectorAll('#joint-inputs .joint').length,6);assert.equal($('step-count').textContent,'0');click('#add-move');click('[data-robot-axes="6"]');assert.equal($('step-count').textContent,'1');
-click('[data-mode="easy"]');assert.equal($('step-count').textContent,'0');click('#add-move');click('[data-mode="explore"]');assert.equal($('step-count').textContent,'1');
+click('[data-robot-axes="3"]');assert.equal(document.querySelectorAll('#joint-inputs .joint').length,6);assert.equal($('step-count').textContent,'0');await ready();click('#add-move');click('[data-robot-axes="6"]');assert.equal($('step-count').textContent,'1');
+click('[data-mode="easy"]');assert.equal($('step-count').textContent,'0');await ready();click('#add-move');click('[data-mode="explore"]');assert.equal($('step-count').textContent,'1');
 click('[data-mode="medium"]');assert.match($('feedback').textContent,/录制.*回放/);click('[data-mode="explore"]');
 click('[data-tab="program"]');assert.equal($('controls-panel').hidden,true);assert.equal($('playback-panel').hidden,false);assert.equal($('coordinate-readout').hidden,true);assert.equal(document.querySelector('.step-details').hidden,true);click('.step-menu');assert.equal(document.querySelector('.step-details').hidden,false);
 assert.equal(localStorage.getItem('bnta:robot-challenges:v1'),null);assert.match($('save-state').textContent,/重新加载前请保存文件/);assert.equal($('stop').hidden,false);
-console.log('Challenge DOM PASS: no Guide, fresh Explore, preview-only inputs, bilingual labels, independent robot programs, task disclosure and compact step options.');w.close();
+console.log('Challenge DOM PASS: no Guide, fresh Explore, preview-only inputs, bilingual labels, independent robot programs, task disclosure and compact step options.');w.dispatchEvent(new w.Event('pagehide'));w.close();

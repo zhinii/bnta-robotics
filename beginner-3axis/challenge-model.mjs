@@ -1,8 +1,8 @@
 // Deterministic challenge world. Degrees and millimetres throughout.
-import { HOME, LIMITS, toolPose, ikTool, validJoints as validFR5, CHALLENGE_PROFILE } from './challenge-fr5.mjs?v=fr5-platforms-1';
-import {robotHulls,boxHull,panelHull,hull,intersects} from './challenge-fr5-contact.mjs?v=fr5-platforms-1';
+import { HOME, LIMITS, toolPose, ikTool, validJoints as validFR5, CHALLENGE_PROFILE } from './challenge-fr5.mjs?v=fr5-responsive-1';
+import {robotHulls,boxHull,panelHull,hull,intersects} from './challenge-fr5-contact.mjs?v=fr5-responsive-1';
 import { transform, multiply, rotationFromEuler } from './challenge-kinematics.mjs';
-import { slottedWall } from './challenge-wall.mjs?v=fr5-platforms-1';
+import { slottedWall } from './challenge-wall.mjs?v=fr5-responsive-1';
 import { boxesIntersect, jawContact } from './challenge-contact.mjs';
 export const clone = value => structuredClone(value);
 const I = [1,0,0,0,1,0,0,0,1];
@@ -74,17 +74,20 @@ export function pedestalFor(world,destination=false){
   const height=underside[2]-(normal[0]*(target[0]-underside[0])+normal[1]*(target[1]-underside[1]))/normal[2],position=[target[0],target[1],height/2];
   return {platform,pillar:{position,height,topSlopes:[-normal[0]/normal[2],-normal[1]/normal[2]],topRadius:24,bottomRadius:40,segments:24}};
 }
+const standCache=new Map(),obstacleCache=new Map();
+function cachedGeometry(cache,key,build){if(cache.has(key))return cache.get(key);const value=build();if(cache.size>=8)cache.delete(cache.keys().next().value);cache.set(key,value);return value;}
 export function standShapes(world){
   if(world.mode==='explore')return [];
-  return [false,true].flatMap((destination,platformIndex)=>{
+  return cachedGeometry(standCache,JSON.stringify([world.mode,world.source,world.destination,world.destinationRotation,world.part.size]),()=>[false,true].flatMap((destination,platformIndex)=>{
     const {platform,pillar}=pedestalFor(world,destination),vertices=[];
     for(const [radius,z]of [[pillar.bottomRadius,-pillar.height/2],[pillar.topRadius,pillar.height/2]])for(let i=0;i<pillar.segments;i++){
       const a=i*2*Math.PI/pillar.segments,x=radius*Math.sin(a),y=-radius*Math.cos(a);
       vertices.push([x,y,z+(z>0?pillar.topSlopes[0]*x+pillar.topSlopes[1]*y:0)]);
     }
     return [{shape:boxHull(platform),platformIndex,member:'top'},{shape:hull(vertices,pillar.position),platformIndex,member:'pillar'}];
-  });
+  }));
 }
+const obstacleShapes=world=>cachedGeometry(obstacleCache,JSON.stringify(world.obstacles),()=>world.obstacles.map(panelHull));
 export function placementOnPlatform(part,platform){
   const local=transform(transpose(platform.rotation),sub(part.position,platform.surface));
   const normalExtent=part.size.reduce((sum,v,i)=>sum+Math.abs(platform.normal.reduce((n,x,j)=>n+x*part.rotation[j*3+i],0))*v/2,0);
@@ -116,7 +119,7 @@ export function graspContact(arm,part){
   const p=pose(arm);return jawContact({...p,tip:[0,0,0]},{...part,position:sub(part.position,p.tip).map(v=>v/2),size:part.size.map(v=>v/2)});
 }
 export function collision(world,details=false){
- const hit=(error,point=null,extra={})=>details?{error,point,...extra}:error,parts=world.parts||[world.part],obstacles=world.obstacles.map(panelHull),partHulls=parts.map(boxHull),robots=[],stands=standShapes(world);
+ const hit=(error,point=null,extra={})=>details?{error,point,...extra}:error,parts=world.parts||[world.part],obstacles=obstacleShapes(world),partHulls=parts.map(boxHull),robots=[],stands=standShapes(world);
  const standHit=(shape,stand,extra={})=>hit('platformCollision',shape.min.map((v,i)=>(Math.max(v,stand.shape.min[i])+Math.min(shape.max[i],stand.shape.max[i]))/2),{platformIndex:stand.platformIndex,standMember:stand.member,...extra});
  for(const arm of world.arms){
   if(!validJoints(arm,arm.q))return hit('limits');
@@ -142,7 +145,7 @@ function gripperSweep(world,id,target){
  for(let i=0;i<=count;i++){arm.jawY=target.map((y,j)=>start[j]+(y-start[j])*i/count);const hit=collision(trial);if(hit)return hit;}
  return null;
 }
-export function planMove(world,id,q,kind='joints',{preview=false}={}) {
+export function planMove(world,id,q,kind='joints',{preview=false,compact=false}={}) {
   if(world.failure)return {error:'restartRequired'};
   const arm=armById(world,id);if(!arm||!validJoints(arm,q))return {error:'limits'};
   if(world.part.receiver&&distance(arm.q,q)>.01)return preview?{error:'handoffLocked'}:dropPart(world,'handoffDropped');
@@ -167,12 +170,12 @@ export function planMove(world,id,q,kind='joints',{preview=false}={}) {
       }
     }
     if(world.wall&&world.part.owner===id){const b=bounds(next.part.position,next.part.rotation,next.part.size);if(entering&&b.min[0]>world.wall.planeX+world.wall.depth/2)crossed=true;if(b.max[0]<world.wall.planeX-world.wall.depth/2)entering=false;}
-    previous=p;end=next;if(!preview){samples.push(next);sampleFractions.push(fraction);}
+    previous=p;end=next;if(!preview||compact){samples.push(compact?moving.q:next);sampleFractions.push(fraction);}
     }
   }
   end.evidence.gate=crossed;end.evidence.slotEntry=entering;
   if(kind==='joints'&&arm.axes===6&&distance(start,q)>.1)end.evidence.jointMove=true;
-  return {samples,sampleFractions,end,trace,duration:Math.max(250,Math.max(...q.map((v,i)=>Math.abs(v-start[i])))/55*1000)};
+  return {...(compact?{trajectory:samples,baseWorld:world,arm:id}:{samples}),sampleFractions,end,trace,duration:Math.max(250,Math.max(...q.map((v,i)=>Math.abs(v-start[i])))/55*1000)};
 }
 function success(world) {
   const e=world.evidence;world.complete=world.mode!=='explore'&&!world.failure&&e.delivered&&e.picked&&(world.mode!=='medium'||(e.gate&&e.jointMove))&&(world.mode!=='hard'||(e.handoff&&e.gate));return world;
@@ -233,10 +236,10 @@ function dropPart(world,reason){
   const end=clone(start);end.part.position=landingFor(start).position;
   return {start,end,failure:reason,duration:Math.max(180,Math.sqrt(2*Math.max(0,start.part.position[2]-end.part.position[2])/9810)*1000)};
 }
-export function applyAction(world,step) {
+export function applyAction(world,step,options={}) {
   if(world.failure)return {error:'restartRequired'};
   const next=clone(world),arm=armById(next,step.arm);if(!arm)return {error:'arm'};
-  if(step.type==='move')return planMove(world,step.arm,step.q,step.kind);
+  if(step.type==='move')return planMove(world,step.arm,step.q,step.kind,options);
   if(step.type==='close') {
     if(arm.closed)return {error:'alreadyClosed'};
     if(next.mode==='explore'&&!next.part.owner){
@@ -299,15 +302,18 @@ export class ChallengeController {
   get busy(){return !!this.operation||this.running;}
   reset(){this.stop();this.world=initialWorld(this.world.mode,this.world.arms[0].axes);this.lastError=null;this.lastErrorIndex=null;this.clearMetrics();this.emit();}
   selectMode(mode,exploreAxes=6){this.stop();this.world=initialWorld(mode,exploreAxes);this.program=[];this.lastError=null;this.lastErrorIndex=null;this.clearMetrics();this.emit();}
-  execute(step){if(this.busy)return {error:'busy'};const r=applyAction(this.world,step);if(r.error){this.lastError=r.error;this.lastErrorIndex=null;this.emit();return r;}this.clearMetrics();this.operation={...r,elapsed:0};if(r.start)this.world=clone(r.start);this.emit();return {ok:true};}
+  execute(step){if(this.busy)return {error:'busy'};return this.beginOperation(applyAction(this.world,step));}
+  beginOperation(r){if(r.error){this.lastError=r.error;this.lastErrorIndex=null;this.emit();return r;}this.clearMetrics();this.operation={...r,elapsed:0};if(r.start)this.world=clone(r.start);this.emit();return {ok:true};}
+  executePrepared(step,prepared){if(this.busy)return {error:'busy'};if(prepared.worldKey!==JSON.stringify(this.world)||prepared.stepKey!==JSON.stringify(step))return {error:'stalePlan'};return this.beginOperation(prepared.operation);}
   add(step){if(this.busy)return {error:'busy'};if(this.program.length>=100)return {error:'program'};this.program.push(clone(step));this.clearMetrics();this.emit();return {ok:true};}
   edit(index,action){if(this.busy)return false;if(action==='delete')this.program.splice(index,1);else{const target=index+(action==='up'?-1:1);if(!this.program[target])return false;[this.program[index],this.program[target]]=[this.program[target],this.program[index]];}this.clearMetrics();this.emit();return true;}
-  run(){if(this.busy)return {error:'busy'};if(!this.program.length)return {error:'empty'};this.clearMetrics();const checked=validateSequence(this.world.mode,this.program,this.world.arms[0].axes);if(checked.error){this.lastError=checked.error;this.lastErrorIndex=checked.index;this.metrics.status='timerInvalid';this.emit();return checked;}this.world=initialWorld(this.world.mode,this.world.arms[0].axes);this.lastError=null;this.lastErrorIndex=null;this.running=true;this.paused=false;this.metrics.status='timerRunning';this.index=0;this.startStep();this.emit();return {ok:true};}
-  startStep(){if(this.index>=this.program.length){this.running=false;this.operation=null;this.metrics.status=this.world.mode==='explore'?'timerFinished':this.world.complete?'timerComplete':'timerIncomplete';this.verifiedProgram=this.world.complete?JSON.stringify(this.program):null;return;}const r=applyAction(this.world,this.program[this.index]);if(r.error){this.lastError=r.error;this.lastErrorIndex=this.index;this.stop();this.metrics.status='timerInvalid';return;}this.operation={...r,elapsed:0};if(r.start)this.world=clone(r.start);}
+  run(){if(this.busy)return {error:'busy'};if(!this.program.length)return {error:'empty'};this.preparedRun=null;this.clearMetrics();const checked=validateSequence(this.world.mode,this.program,this.world.arms[0].axes);if(checked.error){this.lastError=checked.error;this.lastErrorIndex=checked.index;this.metrics.status='timerInvalid';this.emit();return checked;}this.world=initialWorld(this.world.mode,this.world.arms[0].axes);this.lastError=null;this.lastErrorIndex=null;this.running=true;this.paused=false;this.metrics.status='timerRunning';this.index=0;this.startStep();this.emit();return {ok:true};}
+  runPrepared(prepared){if(this.busy)return {error:'busy'};if(prepared.worldKey!==JSON.stringify(this.world)||prepared.programKey!==JSON.stringify(this.program))return {error:'stalePlan'};this.clearMetrics();if(prepared.error){this.lastError=prepared.error;this.lastErrorIndex=prepared.index;this.metrics.status='timerInvalid';this.emit();return prepared;}if(!this.program.length)return {error:'empty'};this.preparedRun=prepared;this.world=clone(prepared.initial);this.running=true;this.paused=false;this.metrics.status='timerRunning';this.index=0;this.startStep();this.emit();return {ok:true};}
+  startStep(){if(this.index>=this.program.length){this.running=false;this.operation=null;this.preparedRun=null;this.metrics.status=this.world.mode==='explore'?'timerFinished':this.world.complete?'timerComplete':'timerIncomplete';this.verifiedProgram=this.world.complete?JSON.stringify(this.program):null;return;}const r=this.preparedRun?(this.preparedRun.programKey===JSON.stringify(this.program)?this.preparedRun.operations[this.index]||{error:'program'}:{error:'stalePlan'}):applyAction(this.world,this.program[this.index]);if(r.error){this.lastError=r.error;this.lastErrorIndex=this.index;this.stop();this.metrics.status='timerInvalid';return;}this.operation={...r,elapsed:0};if(r.start)this.world=clone(r.start);}
   tick(dt){if(!this.operation||this.paused||!Number.isFinite(dt))return;const op=this.operation,used=Math.max(0,Math.min(dt,100,op.duration-op.elapsed));op.elapsed+=used;if(this.running)this.metrics.elapsed+=used;const ratio=Math.min(1,op.elapsed/op.duration);
-    if(op.samples?.length){let lo=0,hi=op.samples.length-1;while(lo<hi){const mid=(lo+hi)>>1;if(op.sampleFractions[mid]<ratio)lo=mid+1;else hi=mid;}this.world=clone(op.samples[lo]);}
+    const samples=op.trajectory||op.samples;if(samples?.length){let lo=0,hi=samples.length-1;while(lo<hi){const mid=(lo+hi)>>1;if(op.sampleFractions[mid]<ratio)lo=mid+1;else hi=mid;}this.world=op.trajectory?atPose(op.baseWorld,op.arm,samples[lo]):clone(samples[lo]);}
     if(op.failure||op.settling)this.world.part.position[2]=op.start.part.position[2]+(op.end.part.position[2]-op.start.part.position[2])*ratio*ratio;
-    if(ratio===1){this.world=clone(op.end);this.operation=null;if(op.failure){this.lastError=op.failure;this.lastErrorIndex=this.running?this.index:null;this.running=false;this.paused=false;this.index=-1;this.metrics.status='timerFailed';this.verifiedProgram=null;}else if(this.running){const step=this.program[this.index];this.metrics.actions++;if(step.type==='move')this.metrics.moves++;this.metrics.steps.push({arm:step.arm,type:step.type,duration:op.duration});this.index++;this.startStep();}}this.emit();}
+    if(ratio===1){this.world=clone(op.end);this.operation=null;if(op.failure){this.preparedRun=null;this.lastError=op.failure;this.lastErrorIndex=this.running?this.index:null;this.running=false;this.paused=false;this.index=-1;this.metrics.status='timerFailed';this.verifiedProgram=null;}else if(this.running){const step=this.program[this.index];this.metrics.actions++;if(step.type==='move')this.metrics.moves++;this.metrics.steps.push({arm:step.arm,type:step.type,duration:op.duration});this.index++;this.startStep();}}this.emit();}
   pause(){if(this.running){this.paused=!this.paused;this.metrics.status=this.paused?'timerPaused':'timerRunning';this.emit();}}
-  stop(){if(this.operation?.settling)this.world=clone(this.operation.end);if(this.operation?.failure){this.world=clone(this.operation.end);this.lastError=this.world.failure;this.lastErrorIndex=this.running?this.index:null;}if(this.world.failure)this.metrics.status='timerFailed';else if(this.running)this.metrics.status='timerStopped';this.operation=null;this.running=false;this.paused=false;this.index=-1;this.emit();}
+  stop(){if(this.operation?.settling)this.world=clone(this.operation.end);if(this.operation?.failure){this.world=clone(this.operation.end);this.lastError=this.world.failure;this.lastErrorIndex=this.running?this.index:null;}if(this.world.failure)this.metrics.status='timerFailed';else if(this.running)this.metrics.status='timerStopped';this.operation=null;this.preparedRun=null;this.running=false;this.paused=false;this.index=-1;this.emit();}
 }

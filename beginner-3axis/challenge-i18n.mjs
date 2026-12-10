@@ -1,4 +1,5 @@
 const pairs = {
+ checkingPath:['Checking path…','正在检查路径…'],checkingProgram:['Checking the full program…','正在检查完整程序…'],plannerUnavailable:['Collision checking unavailable. Reset the scene to retry.','碰撞检查暂不可用，请重置场景后重试。'],stalePlan:['The scene changed. Check the new target before moving.','场景已改变，请检查新目标后再移动。'],
  platformCollision:['Collision: the arm, gripper or carried part would hit a platform or its pedestal. Add a clearance waypoint.','碰撞：机械臂、夹爪或夹持的零件会撞到平台或台座。请增加避让路径点。'],
  modelLoading:['Loading FAIRINO FR5…','正在加载 FAIRINO FR5…'],modelError:['FR5 could not load. Reload to try again.','FR5 加载失败，请刷新重试。'],
  padOpenHelp:['Tap or press Enter to edit with the number pad.','点按或按回车键，用数字键盘编辑。'],padDecimal:['Decimal point','小数点'],
