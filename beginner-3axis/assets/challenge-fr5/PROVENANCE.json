@@ -1,0 +1,24 @@
+{
+  "model": "standard FAIRINO FR5",
+  "sourceRevision": "7dc90bb",
+  "source": "../../fr5/assets/fr5-standard.glb",
+  "sourceSHA256": "aee277fa843122d04d1c2f7d452ffdbbc253395c1a077f19b500525bbe146b38",
+  "sourceBytes": 5249008,
+  "assemblies": 7,
+  "solids": 37,
+  "triangles": 40372,
+  "vertices": 40945,
+  "bytes": 1252892,
+  "simplification": {
+    "library": "meshoptimizer 0.22.0",
+    "targetRatio": 0.22,
+    "maxErrorMM": 0.45,
+    "reportedErrorMM": 0.44977518916130066,
+    "normalWeights": [
+      0.5,
+      0.5,
+      0.5
+    ]
+  },
+  "sha256": "c8457ddc2bc924b39938b3342de1df6b768f178865294117a9d0cd595c5afa2e"
+}

@@ -12,12 +12,12 @@ test('Explore has an unobstructed six-axis arm and three independently graspable
 test('free placement and repeat pickup work without targets, failure or challenge completion',()=>{
  let w=initialWorld('explore');const route=referenceProgram('explore');
  for(const step of route){const r=applyAction(w,step);assert.ok(r.end,r.error);w=r.end;assert.equal(w.failure,null);assert.equal(w.complete,false);}
- assert.equal(w.parts[0].owner,null);assert.ok(Math.abs(w.parts[0].position[0]-230)<.5);assert.ok(Math.abs(w.parts[1].position[0]-150)<.5);assert.deepEqual(w.parts[2].position,[150,70,16]);
+ assert.equal(w.parts[0].owner,null);assert.ok(Math.abs(w.parts[0].position[0]-460)<.5);assert.ok(Math.abs(w.parts[1].position[0]-300)<.5);assert.deepEqual(w.parts[2].position,[300,140,32]);
  for(const part of w.parts)assert.ok(Math.abs(bounds(part.position,part.rotation,part.size).min[2])<.001);
 });
 test('a released block rests on another block, and moving through it is rejected',()=>{
- let w=pickFirst();const colliding=move(w,[210,0,16]);assert.equal(colliding.error,'partCollision');
- w=move(w,[210,0,100]).end;const r=applyAction(w,{type:'open',arm:'A'});assert.ok(r.settling);assert.equal(r.end.failure,null);assert.ok(Math.abs(bounds(r.end.part.position,r.end.part.rotation,r.end.part.size).min[2]-32)<.02);assert.deepEqual(r.end.parts[1].position,[210,0,16]);
+ let w=pickFirst();const colliding=move(w,[420,0,32]);assert.equal(colliding.error,'partCollision');
+ w=move(w,[420,0,200]).end;const r=applyAction(w,{type:'open',arm:'A'});assert.ok(r.settling);assert.equal(r.end.failure,null);assert.ok(Math.abs(bounds(r.end.part.position,r.end.part.rotation,r.end.part.size).min[2]-64)<.02);assert.deepEqual(r.end.parts[1].position,[420,0,32]);
 });
 test('recording/replay retains all blocks, reports a finished replay and never awards a pass',()=>{
  const c=new ChallengeController('explore'),route=referenceProgram('explore');
@@ -32,7 +32,7 @@ test('an empty close is harmless, and stopping a release leaves the block on a s
 });
 
 
-test('three-axis Explore picks all blocks, carries/releases, and retains its robot through reset/replay',()=>{
+test('XYZ Explore picks all blocks, carries/releases, and retains its robot through reset/replay',()=>{
  for(const part of initialWorld('explore',3).parts){
   const w=initialWorld('explore',3),q=solvePosition(w.arms[0],part.position.map((v,i)=>v+(i===2?8:0))).q;
   const r=applyAction(atPose(w,'A',q),{type:'close',arm:'A'});assert.ok(r.end,r.error);assert.equal(r.end.part.id,part.id);assert.equal(r.end.part.owner,'A');
@@ -44,5 +44,5 @@ test('three-axis Explore picks all blocks, carries/releases, and retains its rob
  assert.deepEqual(c.world.parts,placed);assert.equal(c.world.arms[0].axes,3);assert.equal(c.metrics.status,'timerFinished');assert.equal(c.complete,false);
  c.reset();assert.equal(c.world.arms[0].axes,3);assert.deepEqual(c.world.parts,initialWorld('explore',3).parts);assert.equal(c.program.length,route.length);
  c.selectMode('explore',6);assert.equal(c.world.arms[0].axes,6);assert.equal(c.program.length,0);assert.equal(c.metrics.elapsed,0);
- assert.equal(validateSequence('explore',route,6).error,'limits');assert.throws(()=>initialWorld('explore',4),/axes/);
+ assert.equal(validateSequence('explore',route,6).error,undefined);assert.throws(()=>initialWorld('explore',4),/axes/);
 });

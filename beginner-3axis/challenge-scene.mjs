@@ -1,18 +1,14 @@
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/three/examples/jsm/controls/OrbitControls.js';
-import { pose, atPose, gripperParts, gripPoint, platformFor } from './challenge-model.mjs?v=handoff-wall-1';
-import { text } from './challenge-i18n.mjs?v=handoff-wall-1';
-import { createFairinoArm, updateFairinoArm } from './fairino-arm.mjs?v=handoff-wall-1';
+import { pose, atPose, gripperParts, gripPoint, platformFor } from './challenge-model.mjs?v=fr5-challenges-1';
+import { text } from './challenge-i18n.mjs?v=fr5-challenges-1';
+import { createFR5, updateFR5 } from './challenge-fr5-scene.mjs?v=fr5-challenges-1';
 const vec=p=>new THREE.Vector3(...p),Y=new THREE.Vector3(0,1,0);
 function material(color,ghost=false){return new THREE.MeshStandardMaterial({color,roughness:.45,metalness:.15,transparent:ghost,opacity:ghost?.3:1,depthWrite:!ghost,wireframe:ghost});}
 function orient(mesh,a,b){const d=vec(b).sub(vec(a));mesh.position.copy(vec(a).add(vec(b)).multiplyScalar(.5));mesh.scale.set(1,d.length(),1);mesh.quaternion.setFromUnitVectors(Y,d.normalize());}
 function rotation(mesh,r){mesh.setRotationFromMatrix(new THREE.Matrix4().set(r[0],r[1],r[2],0,r[3],r[4],r[5],0,r[6],r[7],r[8],0,0,0,0,1));}
-export function armGraph(arm,ghost=false){
-  const graph=createFairinoArm(arm.axes);
-  if(ghost)graph.group.traverse(o=>{if(o.isMesh){o.material=new THREE.MeshBasicMaterial({color:'#1677dc',transparent:true,opacity:.32,depthWrite:false,wireframe:true});o.castShadow=false;o.receiveShadow=false;}});
-  return graph;
-}
-export function updateArm(graph,arm,q=arm.q){updateFairinoArm(graph,pose(arm,q),arm);}
+export const armGraph=(arm,ghost=false)=>createFR5(ghost);
+export function updateArm(graph,arm,q=arm.q){updateFR5(graph,arm,pose(arm,q),q);}
 function release(group){group.traverse(o=>{o.geometry?.dispose();if(o.material){for(const m of Array.isArray(o.material)?o.material:[o.material]){m.map?.dispose();m.dispose();}}});group.clear();}
 function label(message,color='#314b65',background='#ffffffed'){const canvas=document.createElement('canvas');canvas.width=512;canvas.height=96;const c=canvas.getContext('2d');c.fillStyle=background;c.beginPath();c.roundRect(0,0,512,96,20);c.fill();c.font='700 34px system-ui';c.textAlign='center';c.textBaseline='middle';c.fillStyle=color;c.fillText(message,256,48,490);const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,depthTest:false,toneMapped:false}));sprite.scale.set(115,22,1);return sprite;}
 function pin(message,color='#286cae'){
@@ -22,17 +18,17 @@ function line(group,a,b,color,radius=1.5){const mesh=new THREE.Mesh(new THREE.Cy
 export function createChallengeScene(host,language='en'){
   let renderer;try{renderer=new THREE.WebGLRenderer({antialias:true});}catch{host.textContent=text(language,'webgl');return {update(){},home(){},dispose(){},available:false};}
   renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.setClearColor('#e9eff3');renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;host.append(renderer.domElement);renderer.domElement.setAttribute('aria-label',text(language,'sceneLabel'));
-  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(36,1,1,3000);camera.up.set(0,0,1);
-  scene.add(new THREE.HemisphereLight('#e9f3ff','#65758b',1.8));const sun=new THREE.DirectionalLight('#fff3df',3);sun.position.set(-200,-300,650);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-600,right:600,top:550,bottom:-550,near:1,far:1500});sun.shadow.normalBias=.5;sun.shadow.bias=-.0002;scene.add(sun);const fill=new THREE.DirectionalLight('#bcd8ff',1.3);fill.position.set(400,250,450);scene.add(fill);
-  const ground=new THREE.Mesh(new THREE.PlaneGeometry(1600,1400),material('#e3eaf0'));ground.position.z=-1;ground.receiveShadow=true;scene.add(ground);
-  const grid=new THREE.GridHelper(1100,22,'#acbecd','#d4dfe7');grid.rotation.x=Math.PI/2;grid.position.z=.1;scene.add(grid);
-  const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.minDistance=150;controls.maxDistance=1800;controls.maxPolarAngle=Math.PI*.49;
+  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(36,1,1,6000);camera.up.set(0,0,1);
+  scene.add(new THREE.HemisphereLight('#e9f3ff','#65758b',1.8));const sun=new THREE.DirectionalLight('#fff3df',3);sun.position.set(-400,-600,1500);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-1300,right:1300,top:1300,bottom:-1300,near:1,far:3500});sun.shadow.normalBias=.5;sun.shadow.bias=-.0002;scene.add(sun);const fill=new THREE.DirectionalLight('#bcd8ff',1.3);fill.position.set(800,500,900);scene.add(fill);
+  const ground=new THREE.Mesh(new THREE.PlaneGeometry(3200,2800),material('#e3eaf0'));ground.position.z=-1;ground.receiveShadow=true;scene.add(ground);
+  const grid=new THREE.GridHelper(2200,22,'#acbecd','#d4dfe7');grid.rotation.x=Math.PI/2;grid.position.z=.1;scene.add(grid);
+  const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.minDistance=150;controls.maxDistance=3600;controls.maxPolarAngle=Math.PI*.49;
   let worldGroup=new THREE.Group(),labels=new THREE.Group(),introLabels=new THREE.Group(),arms=[],ghosts=[],parts=[],partLabels=[],obstacleMeshes=[],wallMesh,collisionMarker,ghostPart,targetMarker,targetLine,targetLabel,lastPathKey='',mode='',armKey='',lang='',lastWorld=null;
   scene.add(worldGroup,labels,introLabels);
   let autoFrame=true;controls.addEventListener('start',()=>{autoFrame=false;});
   function home(){
-    autoFrame=true;const hard=mode==='hard',medium=mode==='medium',exploring=mode==='explore'&&armKey==='6';controls.target.set(hard?0:medium?180:115,0,hard?140:exploring?130:medium?140:105);camera.position.set(hard?760:exploring?560:medium?-420:390,hard?-980:exploring?-540:medium?-360:-340,hard?640:exploring?380:medium?350:280);controls.update();
-    if(hard&&lastWorld){
+    autoFrame=true;const hard=mode==='hard',medium=mode==='medium',exploring=mode==='explore';controls.target.set(hard?0:medium?180:115,0,hard?140:exploring?130:medium?140:105);camera.position.set(hard?1520:exploring?1120:medium?-840:900,hard?-1960:exploring?-1080:medium?-720:-800,hard?1280:exploring?760:medium?700:650);controls.target.multiplyScalar(2);controls.update();
+    if(lastWorld){
       // Fit the wider cell to its actual viewport, including the outer stations.
       // Manual orbit/zoom stays untouched until Reset view is requested.
       const points=[];lastWorld.arms.forEach((arm,i)=>{updateArm(arms[i],arm);const box=new THREE.Box3().setFromObject(arms[i].group);for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z])points.push(new THREE.Vector3(x,y,z));});
@@ -48,7 +44,7 @@ export function createChallengeScene(host,language='en'){
     for(const arm of world.arms){const graph=armGraph(arm),ghost=armGraph(arm,true);worldGroup.add(graph.group,ghost.group);arms.push(graph);ghosts.push(ghost);if(world.mode==='hard'){const tag=pin(arm.id,arm.id==='A'?'#99601d':'#215fad');tag.position.copy(vec(arm.base));tag.position.z=25;worldGroup.add(tag);}}
     for(const [i,p] of (world.mode==='explore'?[]:[world.source,world.destination]).entries()){
       const color=i?'#16885b':'#e78617',platform=platformFor(world,!!i),top=platform.position[2]-3;
-      const pillar=new THREE.Mesh(new THREE.CylinderGeometry(12,20,top,20),material('#a5b8c6'));pillar.rotation.x=Math.PI/2;pillar.position.set(p[0],p[1],top/2);pillar.castShadow=true;pillar.receiveShadow=true;worldGroup.add(pillar);
+      const pillar=new THREE.Mesh(new THREE.CylinderGeometry(24,40,top,24),material('#a5b8c6'));pillar.rotation.x=Math.PI/2;pillar.position.set(p[0],p[1],top/2);pillar.castShadow=true;pillar.receiveShadow=true;worldGroup.add(pillar);
       const target=new THREE.Mesh(new THREE.BoxGeometry(...platform.size),material(color));
       target.position.copy(vec(platform.position));rotation(target,platform.rotation);target.castShadow=true;target.receiveShadow=true;worldGroup.add(target);
       const ring=new THREE.Mesh(new THREE.TorusGeometry(world.mode==='easy'?30:45,2.5,10,48),new THREE.MeshBasicMaterial({color}));ring.position.set(p[0],p[1],2);worldGroup.add(ring);
@@ -63,7 +59,7 @@ export function createChallengeScene(host,language='en'){
     }
     if(world.wall){const wall=world.wall,shape=new THREE.Shape(wall.outer.map(p=>new THREE.Vector2(...p)));shape.holes.push(new THREE.Path([...wall.opening].reverse().map(p=>new THREE.Vector2(...p))));const mat=material('#68859d');mat.transparent=true;mat.opacity=.24;mat.depthWrite=false;const mesh=new THREE.Mesh(new THREE.ExtrudeGeometry(shape,{depth:wall.depth,bevelEnabled:false}),mat);mesh.setRotationFromMatrix(new THREE.Matrix4().set(0,0,1,0,1,0,0,0,0,1,0,0,0,0,0,1));mesh.position.x=wall.planeX-wall.depth/2;worldGroup.add(mesh);wallMesh=mesh;}
     if(world.wall){const wall=world.wall;for(const x of [wall.planeX-wall.depth/2,wall.planeX+wall.depth/2])for(let i=0;i<4;i++){const a=wall.opening[i],b=wall.opening[(i+1)%4];line(worldGroup,[x,a[0],a[1]],[x,b[0],b[1]],'#d79a26',2.2);}for(let i=0;i<wall.outer.length;i++){const a=wall.outer[i],b=wall.outer[(i+1)%wall.outer.length];line(worldGroup,[wall.planeX,...a],[wall.planeX,...b],'#68859d',2);}const tag=pin('□','#a67b17');tag.scale.set(25,25,1);tag.position.set(wall.planeX,wall.centre[1],wall.centre[2]+wall.height/2+22);worldGroup.add(tag);}
-    if(world.mode==='hard')for(const [i,x]of [-42,42].entries()){const mark=new THREE.Mesh(new THREE.TorusGeometry(12,1.5,8,24),material(i?'#5b98db':'#dca442'));mark.position.set(x,0,160);worldGroup.add(mark);const tag=pin(i?'B':'A',i?'#215fad':'#99601d');tag.scale.set(14,14,1);tag.position.set(x,0,136);worldGroup.add(tag);}
+    if(world.mode==='hard')for(const [i,x]of [-84,84].entries()){const mark=new THREE.Mesh(new THREE.TorusGeometry(12,1.5,8,24),material(i?'#5b98db':'#dca442'));mark.position.set(x,0,320);worldGroup.add(mark);const tag=pin(i?'B':'A',i?'#215fad':'#99601d');tag.scale.set(14,14,1);tag.position.set(x,0,272);worldGroup.add(tag);}
     partLabels=[];parts=(world.parts||[world.part]).map(p=>{const mesh=new THREE.Mesh(new THREE.BoxGeometry(...p.size),material(p.color||'#edab39'));mesh.castShadow=true;mesh.receiveShadow=true;worldGroup.add(mesh);if(world.mode==='explore'){const tag=pin(p.id,p.color);worldGroup.add(tag);partLabels.push(tag);}return mesh;});
     ghostPart=new THREE.Mesh(new THREE.BoxGeometry(...world.part.size),material('#3c9ae2',true));worldGroup.add(ghostPart);
     // The requested XYZ point stays visible even when no reachable arm pose exists.
@@ -95,7 +91,7 @@ export function createChallengeScene(host,language='en'){
     ghostPart.visible=!!changed&&world.part.owner===selected;
     if(ghostPart.visible){const next=atPose(world,selected,shownTarget);ghostPart.position.copy(vec(next.part.position));rotation(ghostPart,next.part.rotation);ghostPart.material.color.set(error?'#df2444':'#308dcb');}
   }
-  function size(){const w=host.clientWidth,h=host.clientHeight;if(w&&h){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();if(mode==='hard'&&autoFrame)home();}}
+  function size(){const w=host.clientWidth,h=host.clientHeight;if(w&&h){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();if(mode&&autoFrame)home();}}
   const observer=new ResizeObserver(size);observer.observe(host);let frame;
   function draw(){controls.update();renderer.render(scene,camera);frame=requestAnimationFrame(draw);}size();draw();
   return {available:true,update,home,dispose(){cancelAnimationFrame(frame);observer.disconnect();controls.dispose();release(worldGroup);release(labels);release(introLabels);ground.geometry.dispose();ground.material.dispose();grid.geometry.dispose();grid.material.dispose();renderer.dispose();renderer.domElement.remove();}};

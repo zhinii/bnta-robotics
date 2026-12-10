@@ -22,20 +22,20 @@ try{
  const before=await page.locator('#tcp').textContent(),original=await page.locator('#target-tcp').textContent();
  assert.equal(await page.locator('#axis-z').evaluate(e=>e.readOnly&&e.inputMode==='none'),true);
  await page.locator('#axis-z').tap();assert.equal(await pad.isVisible(),true);assert.equal(await entry.evaluate(e=>e.readOnly&&e.inputMode==='none'),true);
- await put(0,'147');await put(1,'-85');await put(2,'130');
- assert.match(await page.locator('#target-tcp').textContent(),/X 147.0.*Y -85.0.*Z 130.0/);assert.equal(await page.locator('#tcp').textContent(),before);assert.equal(await page.locator('#step-count').textContent(),'0');
+ await put(0,'294');await put(1,'-170');await put(2,'260');
+ assert.match(await page.locator('#target-tcp').textContent(),/X 294.0.*Y -170.0.*Z 260.0/);assert.equal(await page.locator('#tcp').textContent(),before);assert.equal(await page.locator('#step-count').textContent(),'0');
  await fit();await page.screenshot({path:out+'/xyz-landscape-en.png'});
  await page.locator('#language').selectOption('zh');assert.equal(await page.locator('#pad-title').textContent(),'数字键盘');assert.match(await page.locator('#pad-status').textContent(),/仅更新预览/);
  await page.setViewportSize({width:768,height:1024});await fit();await page.screenshot({path:out+'/xyz-portrait-zh.png'});
  await page.locator('#pad-cancel').tap();assert.equal(await pad.isVisible(),false);assert.equal(await page.locator('#target-tcp').textContent(),original.replace('Planned position','计划位置'));
  await page.locator('#language').selectOption('en');await page.setViewportSize({width:1024,height:768});
- await page.locator('#axis-x').tap();await put(0,'147');await put(1,'-85');await put(2,'80');
+ await page.locator('#axis-x').tap();await put(0,'294');await put(1,'-170');await put(2,'80');
  assert.match(await page.locator('#pad-status').textContent(),/first blocked position/);assert.match(await page.locator('#scene canvas').getAttribute('aria-label'),/first blockage/);
  await page.screenshot({path:out+'/collision-preview.png'});
- await put(2,'130.5');await page.locator('#pad-minus').tap();assert.equal(await entry.inputValue(),'129.5');await page.locator('#pad-plus').tap();assert.equal(await entry.inputValue(),'130.5');
- await page.locator('#pad-backspace').tap();assert.equal(await entry.inputValue(),'');assert.equal(await page.locator('#pad-done').isDisabled(),true);await key('1');await key('3');await key('0');await key('.');await key('5');await page.locator('#pad-backspace').tap();assert.equal(await entry.inputValue(),'130.');assert.equal(await page.locator('#axis-z').inputValue(),'130');
+ await put(2,'260.5');await page.locator('#pad-minus').tap();assert.equal(await entry.inputValue(),'259.5');await page.locator('#pad-plus').tap();assert.equal(await entry.inputValue(),'260.5');
+ await page.locator('#pad-backspace').tap();assert.equal(await entry.inputValue(),'');assert.equal(await page.locator('#pad-done').isDisabled(),true);await key('2');await key('6');await key('0');await key('.');await key('5');await page.locator('#pad-backspace').tap();assert.equal(await entry.inputValue(),'260.');assert.equal(await page.locator('#axis-z').inputValue(),'260');
  await page.locator('#pad-done').tap();assert.equal(await pad.isVisible(),false);assert.equal(await page.locator('#tcp').textContent(),before);assert.equal(await page.locator('#step-count').textContent(),'0');
- await page.locator('#move').tap();await page.waitForFunction(()=>document.querySelector('#step-count').textContent==='1');assert.match(await page.locator('#tcp').textContent(),/X 147.0.*Y -85.0.*Z 130.0/);
+ await page.locator('#move').tap();await page.waitForFunction(()=>document.querySelector('#step-count').textContent==='1');assert.match(await page.locator('#tcp').textContent(),/X 294.0.*Y -170.0.*Z 260.0/);
  // All six joints, signed hardware typing and native keyboard fallback.
  await page.locator('[data-mode="explore"]').tap();const exploreBefore=await page.locator('#tcp').textContent();await page.locator('#joint-4').tap();assert.equal(await page.locator('[data-pad-field]').count(),6);assert.match(await page.locator('#pad-context').textContent(),/Arm A.*°/);
  await put(4,'-35.5');await page.locator('#pad-plus').tap();assert.equal(await entry.inputValue(),'-35.4');

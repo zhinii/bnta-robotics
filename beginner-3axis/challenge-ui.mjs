@@ -1,9 +1,10 @@
-import { ChallengeController, initialWorld, armById, pose, limits, validJoints, solvePosition, planMove, clone, gripPoint, upgradeHandoffSteps } from './challenge-model.mjs?v=handoff-wall-1';
-import { createChallengeScene } from './challenge-scene.mjs?v=handoff-wall-1';
-import { text, words } from './challenge-i18n.mjs?v=handoff-wall-1';
-import { CONFIG } from './model.mjs';
-import { ARM, toolReachFor } from './challenge-kinematics.mjs';
-import { createNumberPad } from './challenge-number-pad.mjs?v=handoff-wall-1';
+import { ChallengeController, initialWorld, armById, pose, limits, validJoints, solvePosition, planMove, clone, gripPoint, upgradeHandoffSteps } from './challenge-model.mjs?v=fr5-challenges-1';
+import { createChallengeScene } from './challenge-scene.mjs?v=fr5-challenges-1';
+import { text, words } from './challenge-i18n.mjs?v=fr5-challenges-1';
+import { CHALLENGE_PROFILE } from './challenge-fr5.mjs';
+import {loadFR5} from './challenge-fr5-scene.mjs?v=fr5-challenges-1';
+
+import { createNumberPad } from './challenge-number-pad.mjs?v=fr5-challenges-1';
 const $=id=>document.getElementById(id),KEY='bnta:robot-challenges:v1',challenges=['easy','medium','hard'],modes=['explore',...challenges];
 // Every visit is fresh. Remove only this app's legacy save, even if it is malformed.
 try{localStorage.removeItem(KEY);}catch{}
@@ -44,7 +45,7 @@ function selectArm(id){if(!armById(controller.world,id))return say('command',{},
 function buildInputs(){
   numberPad?.dismiss();padSnapshot=null;
   const a=arm(),q=draft&&validJoints(a,draft)?draft:a.q,p=controlMode==='xyz'&&coordinateTarget?coordinateTarget:pose(a,q).tip;
-  const reach=a.axes===3?CONFIG.A+CONFIG.D:toolReachFor(a.axes),height=a.axes===3?CONFIG.H:ARM.base;
+  const reach=1100,height=152;
   $('xyz-inputs').replaceChildren(...['X','Y','Z'].map((axis,i)=>{
     const field=document.createElement('div'),label=document.createElement('label'),input=document.createElement('input'),slider=document.createElement('input');
     field.className='axis-field';label.textContent=axis;input.type='number';input.step='any';input.inputMode='decimal';input.id='axis-'+axis.toLowerCase();label.htmlFor=input.id;input.value=p[i].toFixed(2);
@@ -155,7 +156,7 @@ function render(){
   const positionsKey=world.mode+':'+language+(exploring?JSON.stringify(world.parts.map(p=>[p.id,p.owner,...p.position.map(v=>v.toFixed(1))])):'');
   if($('task-positions').dataset.value!==positionsKey){
     $('task-positions').dataset.value=positionsKey;$('task-positions').classList.toggle('exploring',exploring);
-    const positions=exploring?world.parts.map(p=>[t('block',{n:p.id})+(p.owner?' · '+t('held'):''),p.position]):[[t('source'),gripPoint(world,'A',world.source,[1,0,0,0,1,0,0,0,1])],[t('destination'),gripPoint(world,'B',world.destination,world.destinationRotation)],...(world.wall?[[t('slotCentre'),world.wall.centre]]:[]),...(world.mode==='hard'?[[t('transferA'),[-42,0,160]],[t('transferB'),[42,0,160]]]:[])];
+    const positions=exploring?world.parts.map(p=>[t('block',{n:p.id})+(p.owner?' · '+t('held'):''),p.position]):[[t('source'),gripPoint(world,'A',world.source,[1,0,0,0,1,0,0,0,1])],[t('destination'),gripPoint(world,'B',world.destination,world.destinationRotation)],...(world.wall?[[t('slotCentre'),world.wall.centre]]:[]),...(world.mode==='hard'?[[t('transferA'),[-84,0,320]],[t('transferB'),[84,0,320]]]:[])];
     $('task-positions').replaceChildren(...positions.map(([name,p])=>{const el=document.createElement('p'),label=document.createElement('strong'),values=document.createElement('span');label.textContent=name;values.textContent=formatPosition(p);el.append(label,document.createTextNode(' '),values);return el;}));
   }
   const programKey=JSON.stringify([controller.program,language,controller.index,controller.busy,controller.metrics.steps,controller.lastErrorIndex]);
@@ -187,14 +188,18 @@ $('language').onchange=()=>{language=$('language').value;rememberProgram();rende
 document.querySelectorAll('[data-control]').forEach(b=>b.onclick=()=>selectControlMode(b.dataset.control));
 $('record').onclick=()=>setRecording(!recording);$('stop').onclick=stop;$('reset').onclick=reset;$('restart').onclick=reset;$('home').onclick=()=>view.home();$('run').onclick=startProgram;$('pause').onclick=()=>controller.pause();$('clear').onclick=()=>{if(controller.busy)return;controller.program=[];controller.clearMetrics();recording=false;rememberProgram();say('clearDone');};
 $('next').onclick=()=>{if(!controller.complete)return say('replayRequired',{},true);controller.world.mode==='hard'?reset():selectMode(modes[modes.indexOf(controller.world.mode)+1]);};
-$('export').onclick=()=>{const blob=new Blob([JSON.stringify({version:1,mode:controller.world.mode,...(controller.world.mode==='explore'?{axes:arm().axes}:{}),steps:controller.program,replay:controller.metrics},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='robot-challenge-'+controller.world.mode+(controller.world.mode==='explore'?'-'+arm().axes+'axis':'')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);say('saved');};
-$('import').onclick=()=>$('file').click();$('file').onchange=async()=>{try{const file=$('file').files[0];if(!file)return;if(file.size>100000)throw Error();const data=JSON.parse(await file.text());const axes=data.axes??6;if(data.mode==='explore'&&![3,6].includes(axes))throw Error();data.steps=upgradeHandoffSteps(data.mode,data.steps);if(data.version!==1||!modes.includes(data.mode)||!validSteps(data.mode,data.steps,axes)||controller.busy)throw Error();if(!selectMode(data.mode,axes))return;controller.program=clone(data.steps);rememberProgram();tab='program';say('loaded');}catch{say('invalidFile',{},true);}finally{$('file').value='';}};
+$('export').onclick=()=>{const blob=new Blob([JSON.stringify({version:2,profile:CHALLENGE_PROFILE,mode:controller.world.mode,...(controller.world.mode==='explore'?{axes:arm().axes}:{}),steps:controller.program,replay:controller.metrics},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='robot-challenge-'+controller.world.mode+(controller.world.mode==='explore'?'-'+arm().axes+'axis':'')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);say('saved');};
+$('import').onclick=()=>$('file').click();$('file').onchange=async()=>{try{const file=$('file').files[0];if(!file)return;if(file.size>100000)throw Error();const data=JSON.parse(await file.text());const axes=data.axes??6;if(data.mode==='explore'&&![3,6].includes(axes))throw Error();data.steps=upgradeHandoffSteps(data.mode,data.steps);if(data.version!==2||data.profile!==CHALLENGE_PROFILE||!modes.includes(data.mode)||!validSteps(data.mode,data.steps,axes)||controller.busy)throw Error();if(!selectMode(data.mode,axes))return;controller.program=clone(data.steps);rememberProgram();tab='program';say('loaded');}catch{say('invalidFile',{},true);}finally{$('file').value='';}};
 function fit(){document.documentElement.style.setProperty('--height',(window.visualViewport?.height||innerHeight)+'px');}
 window.visualViewport?.addEventListener('resize',fit);window.addEventListener('resize',fit);
 numberPad=createNumberPad({host:$('number-editor'),t,onInput:applyPadValues,onClose:finishNumberPad});
 $('open-number-pad').onclick=()=>openNumberPad();
-syncDraft();view=createChallengeScene($('scene'),language);render();fit();
+document.querySelector('main').inert=true;$('scene').dataset.modelState='loading';
+syncDraft();render();fit();$('scene').textContent=text('en','modelLoading')+' / '+text('zh','modelLoading');
+try{await loadFR5();$('scene').textContent='';view=createChallengeScene($('scene'),language);if(!view.available)throw Error('WebGL');$('scene').dataset.modelState='ready';document.querySelector('main').inert=false;render();}
+catch{$('scene').dataset.modelState='error';$('scene').textContent=text('en','modelError')+' / '+text('zh','modelError');}
+
 let frame,last=0;function tick(now){const wasRunning=controller.running;controller.tick(Math.min(100,now-(last||now)));last=now;if(wasRunning&&!controller.running&&!controller.lastError){say(controller.world.mode==='explore'?'exploreReplayDone':controller.complete?'complete':'endIncomplete');rememberProgram();}frame=requestAnimationFrame(tick);}frame=requestAnimationFrame(tick);
-window.addEventListener('pagehide',()=>{pending=null;cancelAnimationFrame(frame);view.dispose();});
+window.addEventListener('pagehide',()=>{pending=null;cancelAnimationFrame(frame);view?.dispose();});
 // Back/forward cache restores JS memory too, so re-enter through the fresh startup.
 window.addEventListener('pageshow',event=>{if(event.persisted)window.location.reload();});

@@ -29,7 +29,7 @@ try{
   }
  }
  await page.setViewportSize({width:1024,height:768});await page.locator('#language').selectOption('en');
- const steps=referenceProgram('explore',3);await page.locator('#file').setInputFiles({name:'three-axis.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({version:1,mode:'explore',axes:3,steps}))});await page.waitForFunction(()=>document.querySelector('#step-count').textContent==='6');
+ const steps=referenceProgram('explore',3);await page.locator('#file').setInputFiles({name:'three-axis.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({version:2,profile:'fairino-fr5-challenges-1',mode:'explore',axes:3,steps}))});await page.waitForFunction(()=>document.querySelector('#step-count').textContent==='6');
  assert.equal(await page.locator('#coordinate-readout').isVisible(),false);assert.equal(await page.locator('#steps .step-details:visible').count(),0);
  const panel=await page.locator('#panel-scroll').boundingBox(),last=await page.locator('#steps li').last().boundingBox();assert.ok(last.y+last.height<=panel.y+panel.height,'all six compact steps fit');
  // The compact menu retains preview, reorder and remove, using touch-accessible buttons.

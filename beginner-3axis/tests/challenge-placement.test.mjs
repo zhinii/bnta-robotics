@@ -5,11 +5,11 @@ import {transform,rotationFromEuler} from '../challenge-kinematics.mjs';
 import {referenceProgram} from './challenge-fixtures.mjs';
 
 test('Hard spreads the bases and workstations, with neither arm reaching the opposite station',()=>{
- const w=initialWorld('hard');assert.equal(distance(w.arms[0].base,w.arms[1].base),600);assert.ok(distance(w.source,w.destination)>900);
+ const w=initialWorld('hard');assert.equal(distance(w.arms[0].base,w.arms[1].base),1200);assert.ok(distance(w.source,w.destination)>900);
  assert.equal(solvePosition(w.arms[0],gripPoint(w,'A',w.destination)).error,'reach');
  assert.equal(solvePosition(w.arms[1],gripPoint(w,'B',w.source)).error,'reach');
  // Both centre handoff grips remain within the actual robot joint limits.
- for(const [i,x]of [-42,42].entries())assert.ok(solvePosition(w.arms[i],[x,0,160]).q);
+ for(const [i,x]of [-84,84].entries())assert.ok(solvePosition(w.arms[i],[x,0,320]).q);
 });
 
 for(const mode of ['easy','medium','hard'])test(mode+' release uses the rendered platform footprint and top face',()=>{
@@ -31,14 +31,14 @@ for(const mode of ['medium','hard'])test(mode+' off-centre placement completes a
 });
 
 test('tilted placement requires the actual contact corner to be on the platform',()=>{
- const w=initialWorld('hard'),platform=platformFor(w,true),rotation=rotationFromEuler([0,20,0]),extent=Math.sin(20*Math.PI/180)*42+Math.cos(20*Math.PI/180)*7;
+ const w=initialWorld('hard'),platform=platformFor(w,true),rotation=rotationFromEuler([0,20,0]),extent=Math.sin(20*Math.PI/180)*84+Math.cos(20*Math.PI/180)*14;
  const part={...w.part,rotation,position:[w.destination[0],w.destination[1],platform.surface[2]+extent]};
  assert.ok(placementOnPlatform(part,platform),'awkward angle supported on the platform');
- part.position[0]+=40;assert.equal(placementOnPlatform(part,platform),null,'centre over the platform but lowest contact corner outside it');
+ part.position[0]+=80;assert.equal(placementOnPlatform(part,platform),null,'centre over the platform but lowest contact corner outside it');
 });
 
 test('Hard release beside the platform falls and does not count as delivered',()=>{
  const route=referenceProgram('hard');let w=initialWorld('hard');for(const step of route.slice(0,-1))w=applyAction(w,step).end;
- const target=pose(w.arms[1]).tip.map((v,i)=>v+(i===1?20:0)),q=solvePosition(w.arms[1],target).q;assert.ok(q);
+ const target=pose(w.arms[1]).tip.map((v,i)=>v+(i===1?40:0)),q=solvePosition(w.arms[1],target).q;assert.ok(q);
  const move=applyAction(w,{type:'move',arm:'B',q,kind:'xyz'});assert.ok(move.end,move.error);const r=applyAction(move.end,route.at(-1));assert.equal(r.failure,'partDropped');assert.equal(r.end.evidence.delivered,false);assert.equal(r.end.complete,false);
 });

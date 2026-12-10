@@ -1,75 +1,61 @@
 // Deterministic challenge world. Degrees and millimetres throughout.
-import { CONFIG, fk as fk3, solveIk, validateJointPose } from './model.mjs';
-import { JOINTS, homeFor, toolPose, ikTool, valid, transform, multiply, rotationFromEuler } from './challenge-kinematics.mjs';
-import { slottedWall, handoffWall, segmentPanel, boxPanel } from './challenge-wall.mjs?v=handoff-wall-1';
+import { HOME, LIMITS, toolPose, ikTool, validJoints as validFR5, CHALLENGE_PROFILE } from './challenge-fr5.mjs';
+import {robotHulls,boxHull,panelHull,intersects} from './challenge-fr5-contact.mjs';
+import { transform, multiply, rotationFromEuler } from './challenge-kinematics.mjs';
+import { slottedWall } from './challenge-wall.mjs?v=fr5-challenges-1';
 import { boxesIntersect, jawContact } from './challenge-contact.mjs';
 export const clone = value => structuredClone(value);
-const rad = Math.PI / 180, I = [1,0,0,0,1,0,0,0,1];
+const I = [1,0,0,0,1,0,0,0,1];
 const xyz = p => [p.x,p.y,p.z];
 export const distance = (a,b) => Math.hypot(...a.map((v,i)=>v-b[i]));
 const add = (a,b) => a.map((v,i)=>v+b[i]);
 const sub = (a,b) => a.map((v,i)=>v-b[i]);
 const transpose = m => [m[0],m[3],m[6],m[1],m[4],m[7],m[2],m[5],m[8]];
-export const limits = arm => arm.axes === 3 ? CONFIG.limits.map(pair=>pair.map(v=>v/rad)) : JOINTS.map(j=>j.limits);
-export function pose(arm, q = arm.q) {
-  let points, tip, rotation, origins, axes;
-  if (arm.axes === 3) {
-    const f=fk3(q.map(v=>v*rad)); points=[f.O,f.S,f.E,f.F,f.C].map(xyz); tip=xyz(f.C); origins=[f.O,f.S,f.E].map(xyz);
-    rotation=[f.n.x,f.u.x,-f.e.x,f.n.y,f.u.y,-f.e.y,f.n.z,f.u.z,-f.e.z];
-    axes=[[0,0,1],[-Math.sin(q[0]*rad),Math.cos(q[0]*rad),0],[-Math.sin(q[0]*rad),Math.cos(q[0]*rad),0]];
-  } else {
-    const f=toolPose(q); points=[[0,0,0],...f.points,f.tip]; tip=f.tip; rotation=f.rotation; origins=f.origins; axes=f.axes;
-  }
-  const base=rotationFromEuler([0,0,arm.yaw]);
-  const world = p => add(transform(base,p),arm.base);
-  return { points:points.map(world), tip:world(tip), rotation:multiply(base,rotation), origins:origins.map(world), axes:axes.map(a=>transform(base,a)) };
+export const limits = () => LIMITS;
+export function pose(arm,q=arm.q){
+ const f=toolPose(q),base=rotationFromEuler([0,0,arm.yaw]),world=p=>add(transform(base,p),arm.base);
+ return {...f,points:[...f.points,f.tip].map(world),tip:world(f.tip),rotation:multiply(base,f.rotation),origins:f.origins.map(world),axes:f.axes.map(a=>transform(base,a))};
 }
-export function solvePosition(arm, position, referenceQ=arm.q, seedQ=referenceQ) {
-  if (!Array.isArray(position)||position.length!==3||!position.every(Number.isFinite)) return {error:'numbers'};
-  if(!validJoints(arm,referenceQ)||!validJoints(arm,seedQ))return {error:'limits'};
-  const local=transform(rotationFromEuler([0,0,-arm.yaw]),sub(position,arm.base));
-  if(arm.axes===3) { const r=solveIk({x:local[0],y:local[1],z:local[2]},seedQ.map(v=>v*rad)); return r.ok?{q:r.value.map(v=>v/rad)}:{error:'reach'}; }
-  // XYZ translates the selected preview pose. Keep its attitude fixed while
-  // the previous solution seeds the next edit, without changing the real arm.
-  return ikTool(local,seedQ,'nearest',toolPose(referenceQ).rpy);
+export function solvePosition(arm,position,referenceQ=arm.q,seedQ=referenceQ){
+ if(!Array.isArray(position)||position.length!==3||!position.every(Number.isFinite))return {error:'numbers'};
+ if(!validFR5(referenceQ)||!validFR5(seedQ))return {error:'limits'};
+ const local=transform(rotationFromEuler([0,0,-arm.yaw]),sub(position,arm.base));
+ return ikTool(local,seedQ,toolPose(referenceQ).rotation);
 }
-export function validJoints(arm,q) {
-  return Array.isArray(q)&&q.length===arm.axes&&q.every(Number.isFinite)&&
-    (arm.axes===3?validateJointPose(q.map(v=>v*rad)).ok:valid(q));
-}
-const makeArm=(id,axes,base=[0,0,0],yaw=0)=>({id,axes,base,yaw,q:axes===3?CONFIG.home.map(v=>v/rad):homeFor(6),closed:false});
-// Six-axis start poses are solved once from a downward-facing tool.
-function down(arm,p) { const local=transform(rotationFromEuler([0,0,-arm.yaw]),sub(p,arm.base)); const r=ikTool(local,arm.q,'nearest',[0,0,-arm.yaw]); if(!r.q)throw Error('Start pose: '+r.error); arm.q=r.q; }
+export const validJoints=(arm,q)=>validFR5(q);
+const makeArm=(id,axes,base=[0,0,0],yaw=180)=>({id,axes,base,yaw,q:[...HOME],closed:false});
+function down(arm,p){const local=transform(rotationFromEuler([0,0,-arm.yaw]),sub(p,arm.base));const r=ikTool(local,arm.q,rotationFromEuler([0,0,-arm.yaw]));if(!r.q)throw Error('Start pose: '+r.error);arm.q=r.q;}
 export function initialWorld(mode='easy',exploreAxes=6) {
   if(!['explore','easy','medium','hard'].includes(mode))throw Error('mode');
   if(mode==='explore'&&![3,6].includes(exploreAxes))throw Error('axes');
-  const arms=[makeArm('A',mode==='explore'?exploreAxes:mode==='easy'?3:6,mode==='hard'?[-300,0,0]:[0,0,0])];
-  if(mode==='hard')arms.push(makeArm('B',6,[300,0,0],180));
-  let source=[147,-85,80],destination=[147,85,80],size=[14,14,14];
-  const wall=mode==='medium'?slottedWall():mode==='hard'?handoffWall():null,obstacles=wall?.panels||[];
+  const arms=[makeArm('A',mode==='explore'?exploreAxes:mode==='easy'?3:6,mode==='hard'?[-600,0,0]:[0,0,0])];
+  if(mode==='hard')arms.push(makeArm('B',6,[600,0,0],0));
+  let source=[294,-170,160],destination=[294,170,160],size=[28,28,28];
+  const wall=mode==='medium'?slottedWall({centre:[0,360],width:264,height:264,left:-750,right:750,top:1500,planeX:430,depth:24}):mode==='hard'?slottedWall({planeX:0,centre:[0,320],width:264,height:264,left:-1200,right:1200,top:1500,depth:24}):null,obstacles=wall?.panels||[];
   if(mode==='medium') {
-    source=[130,-100,110]; destination=[330,0,180]; size=[112,14,14];
-    down(arms[0],[125,-120,170]);
+    source=[260,-200,220]; destination=[520,0,360]; size=[224,28,28];
+    down(arms[0],[250,-240,340]);
   }
-  if(mode==='hard') { source=[-430,-160,100]; destination=[430,160,100]; size=[84,14,14]; down(arms[0],[-380,-190,180]); down(arms[1],[380,190,180]); }
-  const world={version:1,mode,arms,source,destination,destinationRotation:mode==='medium'?rotationFromEuler([-90,-30,90]):[...I],obstacles,wall,part:{position:[...source],rotation:[...I],size,owner:null,receiver:null,offset:null,relativeRotation:null},
+  if(mode==='hard') { source=[-860,-320,200]; destination=[860,320,200]; size=[168,28,28]; down(arms[0],[-760,-380,360]); down(arms[1],[760,380,360]); }
+  if(mode==='easy')down(arms[0],[294,-170,300]);
+  const world={version:2,profile:CHALLENGE_PROFILE,mode,arms,source,destination,destinationRotation:mode==='medium'?rotationFromEuler([-90,-30,90]):[...I],obstacles,wall,part:{position:[...source],rotation:[...I],size,owner:null,receiver:null,offset:null,relativeRotation:null},
     evidence:{picked:false,gate:false,slotEntry:false,handoff:false,delivered:false,jointMove:false},complete:false,failure:null};
   if(mode==='explore'){
-    if(exploreAxes===6)down(arms[0],[170,-90,130]);
-    world.parts=[[150,-70,16],[210,0,16],[150,70,16]].map((position,i)=>({...clone(world.part),id:i+1,position,size:[24,18,32],color:['#edab39','#549ed5','#a27bce'][i]}));
+    down(arms[0],[340,-180,260]);
+    world.parts=[[300,-140,32],[420,0,32],[300,140,32]].map((position,i)=>({...clone(world.part),id:i+1,position,size:[48,36,64],color:['#edab39','#549ed5','#a27bce'][i]}));
     world.part=world.parts[0];
   }
   return world;
 }
 export const armById=(world,id)=>world.arms.find(a=>a.id===id);
 export function gripPoint(world,id,position=world.part.position,rotation=world.part.rotation) {
-  const offset=world.mode==='hard'?[id==='A'?-42:42,0,0]:[0,0,0];
+  const offset=world.mode==='hard'?[id==='A'?-84:84,0,0]:[0,0,0];
   return add(position,transform(rotation,offset));
 }
 // One platform definition drives both the visible mesh and release detection.
 export function platformFor(world,destination=false){
   const target=destination?world.destination:world.source,tilted=destination&&world.mode==='medium',c=Math.cos(Math.PI/6),s=Math.sin(Math.PI/6);
-  const rotation=tilted?[0,-1,0,c,0,-s,s,0,c]:[...I],normal=[rotation[2],rotation[5],rotation[8]],size=[world.part.size[0]+16,world.part.size[1]+16,6];
+  const rotation=tilted?[0,-1,0,c,0,-s,s,0,c]:[...I],normal=[rotation[2],rotation[5],rotation[8]],size=[world.part.size[0]+32,world.part.size[1]+32,12];
   const partRotation=destination?world.destinationRotation:I;
   const extent=world.part.size.reduce((sum,v,i)=>sum+Math.abs(normal.reduce((n,x,j)=>n+x*partRotation[j*3+i],0))*v/2,0);
   const surface=target.map((v,i)=>v-normal[i]*extent),position=surface.map((v,i)=>v-normal[i]*size[2]/2);
@@ -95,93 +81,33 @@ function carry(world) {
   const p=pose(armById(world,part.owner)); part.position=add(p.tip,transform(p.rotation,part.offset));part.rotation=multiply(p.rotation,part.relativeRotation);
 }
 export function atPose(world,id,q) {const next=clone(world);armById(next,id).q=[...q];carry(next);return next;}
-function segmentBox(a,b,box,pad=0) {
-  if(box.polygon)return segmentPanel(a,b,box,pad);
-  let lo=0,hi=1;
-  for(let i=0;i<3;i++){const d=b[i]-a[i],mn=box.min[i]-pad,mx=box.max[i]+pad;if(Math.abs(d)<1e-9){if(a[i]<mn||a[i]>mx)return false;}else{let x=(mn-a[i])/d,y=(mx-a[i])/d;if(x>y)[x,y]=[y,x];lo=Math.max(lo,x);hi=Math.min(hi,y);if(lo>hi)return false;}}return true;
-}
-// Squared closest distance between two finite segments (including zero lengths).
-function segmentDistance(a,b,c,d) {
-  const u=sub(b,a),v=sub(d,c),w=sub(a,c),dot=(x,y)=>x.reduce((s,n,i)=>s+n*y[i],0),A=dot(u,u),B=dot(u,v),C=dot(v,v),D=dot(u,w),E=dot(v,w);
-  let s=0,t=0; const clamp=x=>Math.max(0,Math.min(1,x));
-  if(A<1e-9)t=C?clamp(E/C):0;else if(C<1e-9)s=clamp(-D/A);else {s=Math.abs(A*C-B*B)>1e-9?clamp((B*E-C*D)/(A*C-B*B)):0;t=(B*s+E)/C;if(t<0){t=0;s=clamp(-D/A);}else if(t>1){t=1;s=clamp((B-D)/A);}}
-  return distance(add(a,u.map(x=>x*s)),add(c,v.map(x=>x*t)));
-}
 export function bounds(position,rotation,size) {const half=[0,1,2].map(i=>size.reduce((s,n,j)=>s+Math.abs(rotation[i*3+j])*n/2,0));return {min:sub(position,half),max:add(position,half)};}
-const hitsBox=(shape,box)=>box.polygon?boxPanel(shape.position,shape.rotation,shape.size,box):boxesIntersect(shape,boundsShape(box));
-const boundsShape=b=>({position:b.min.map((v,i)=>(v+b.max[i])/2),rotation:I,size:b.max.map((v,i)=>v-b.min[i])});
 // Contact bounds follow the existing main-lab FAIRINO gripper (local Y jaw travel).
 export function gripperParts(arm,q=arm.q) {
   const p=pose(arm,q),jaws=arm.closed?(arm.jawY||[-10,10]):[-26,26];
-  return [[[0,0,38],[26,26,4]],[[0,0,32],[14,14,8]],[[0,0,23],[22,54,12]],...jaws.map(y=>[[0,y,3],[12,6,32]])].map(([centre,size])=>({position:add(p.tip,transform(p.rotation,centre)),rotation:p.rotation,size}));
+  return [[[0,0,38],[26,26,4]],[[0,0,32],[14,14,8]],[[0,0,23],[22,54,12]],...jaws.map(y=>[[0,y,3],[12,6,32]])].map(([centre,size])=>({position:add(p.tip,transform(p.rotation,centre.map(v=>v*2))),rotation:p.rotation,size:size.map(v=>v*2)}));
 }
 export function graspContact(arm,part){
   if(gripperParts(arm).slice(0,3).some(g=>boxesIntersect(g,part)))return null;
-  return jawContact(pose(arm),part);
+  const p=pose(arm);return jawContact({...p,tip:[0,0,0]},{...part,position:sub(part.position,p.tip).map(v=>v/2),size:part.size.map(v=>v/2)});
 }
-function segmentShape(a,b,shape,pad=0){const r=transpose(shape.rotation),local=p=>transform(r,sub(p,shape.position));return segmentBox(local(a),local(b),{min:shape.size.map(v=>-v/2),max:shape.size.map(v=>v/2)},pad);}
-// The visible link ends at its joint, unlike a capsule that extends a full radius
-// past that end and falsely blocks small parts near the three-axis tool.
-function linkShape({a,b,radius}){
- const length=distance(a,b);if(length<1e-8)return null;
- const z=sub(b,a).map(v=>v/length),helper=Math.abs(z[2])<.9?[0,0,1]:[0,1,0];
- const cross=(u,v)=>[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],raw=cross(helper,z),x=raw.map(v=>v/Math.hypot(...raw)),y=cross(z,x);
- return {position:a.map((v,i)=>(v+b[i])/2),rotation:[x[0],y[0],z[0],x[1],y[1],z[1],x[2],y[2],z[2]],size:[radius*2,radius*2,length]};
-}
-export function armSegments(arm){
- const p=pose(arm);
- return p.points.slice(1).map((b,i)=>({a:p.points[i],b,radius:i===0?33:i===p.points.length-2?13:Math.max(9,18-(i-1)*2)}));
-}
-export function jointBounds(arm){
- const p=pose(arm);
- return p.origins.slice(1).map((origin,i)=>{const axis=p.axes[i+1],radius=Math.max(13,23-i*2),half=(i<2?40:30)/2+2.1;
-  const extent=axis.map(v=>radius*Math.sqrt(Math.max(0,1-v*v))+Math.abs(v)*half);
-  return {min:sub(origin,extent),max:add(origin,extent)};
- });
-}
-const midpoint=(a,b)=>a.map((v,i)=>(v+b[i])/2);
-function closestOnSegment(a,b,p){const d=sub(b,a),length=d.reduce((s,v)=>s+v*v,0),t=length?Math.max(0,Math.min(1,d.reduce((s,v,i)=>s+v*(p[i]-a[i]),0)/length)):0;return a.map((v,i)=>v+d[i]*t);}
-function contactMarker(a,b){const aa=bounds(a.position,a.rotation,a.size),bb=bounds(b.position,b.rotation,b.size);return aa.min.map((v,i)=>(Math.max(v,bb.min[i])+Math.min(aa.max[i],bb.max[i]))/2);}
-export function collision(world,details=false) {
-  const hit=(error,point=null,extra={})=>details?{error,point,...extra}:error,parts=world.parts||[world.part];
-  for(const arm of world.arms) {
-    if(!validJoints(arm,arm.q))return hit('limits');
-    const p=pose(arm),segments=armSegments(arm),gripper=gripperParts(arm);
-    for(let i=0;i<p.points.length-1;i++)for(let j=i+3;j<p.points.length-1;j++)if(segmentDistance(p.points[i],p.points[i+1],p.points[j],p.points[j+1])<segments[i].radius+segments[j].radius)return hit('selfCollision',closestOnSegment(p.points[i],p.points[i+1],p.points[j]));
-    const low=p.points.slice(2).find(point=>point[2]<10)||gripper.find(g=>bounds(g.position,g.rotation,g.size).min[2]<0)?.position;
-    if(low)return hit('table',[low[0],low[1],0]);
-    for(const [obstacleIndex,box] of world.obstacles.entries()) {
-      const obstaclePoint=point=>box.polygon?[box.planeX,point[1],point[2]]:point.map((v,i)=>Math.max(box.min[i],Math.min(box.max[i],v)));
-      const segment=segments.find(s=>segmentBox(s.a,s.b,box,s.radius));
-      if(segment)return hit('obstacle',obstaclePoint(closestOnSegment(segment.a,segment.b,box.polygon?[box.planeX,...midpoint(segment.a,segment.b).slice(1)]:midpoint(box.min,box.max))),{obstacleIndex});
-      const joint=jointBounds(arm).find(j=>hitsBox(boundsShape(j),box));
-      if(joint)return hit('obstacle',obstaclePoint(midpoint(joint.min,joint.max)),{obstacleIndex});
-      const finger=gripper.find(g=>hitsBox(g,box));
-      if(finger)return hit('obstacle',obstaclePoint(finger.position),{obstacleIndex});
-    }
-    // Surface contact is allowed; solid fingers, palm and links cannot penetrate
-    // a block. This includes both robot types, held parts and the receiving arm.
-    for(const [partIndex,part] of parts.entries()){
-      if(part.owner!==arm.id)for(let i=1;i<segments.length-1;i++){const link=linkShape(segments[i]);if(link&&boxesIntersect(link,part))return hit('partCollision',contactMarker(link,part),{partIndices:[partIndex]});}
-      const finger=gripper.find(g=>boxesIntersect(g,part));
-      if(finger)return hit('partCollision',contactMarker(finger,part),{partIndices:[partIndex]});
-    }
-  }
-  if(world.part.owner) {
-    const b=bounds(world.part.position,world.part.rotation,world.part.size);
-    if(b.min[2]<-.01)return hit('table',[world.part.position[0],world.part.position[1],0],{partIndices:[parts.indexOf(world.part)]});
-    const obstacleIndex=world.obstacles.findIndex(o=>hitsBox(world.part,o));
-    if(obstacleIndex>=0)return hit('partCollision',world.wall?[world.wall.planeX,world.part.position[1],world.part.position[2]]:world.part.position,{obstacleIndex,partIndices:[parts.indexOf(world.part)]});
-    const partIndex=parts.findIndex(p=>p!==world.part&&boxesIntersect(p,world.part));
-    if(partIndex>=0)return hit('partCollision',contactMarker(parts[partIndex],world.part),{partIndices:[partIndex,parts.indexOf(world.part)]});
-  }
-  if(world.arms.length===2) {
-    const a=pose(world.arms[0]).points,b=pose(world.arms[1]).points,sa=armSegments(world.arms[0]),sb=armSegments(world.arms[1]);
-    for(let i=0;i<a.length-1;i++)for(let j=0;j<b.length-1;j++)if(segmentDistance(a[i],a[i+1],b[j],b[j+1])<sa[i].radius+sb[j].radius+2)return hit('armCollision',closestOnSegment(a[i],a[i+1],b[j]));
-    for(let side=0;side<2;side++){const other=pose(world.arms[1-side]).points;for(const g of gripperParts(world.arms[side]))for(let i=0;i<other.length-1;i++)if(segmentShape(other[i],other[i+1],g,(side?sa:sb)[i].radius))return hit('armCollision',closestOnSegment(other[i],other[i+1],g.position));}
-    for(const ga of gripperParts(world.arms[0]))for(const gb of gripperParts(world.arms[1]))if(boxesIntersect(ga,gb))return hit('armCollision',contactMarker(ga,gb));
-  }
-  return null;
+export function collision(world,details=false){
+ const hit=(error,point=null,extra={})=>details?{error,point,...extra}:error,parts=world.parts||[world.part],obstacles=world.obstacles.map(panelHull),partHulls=parts.map(boxHull),robots=[];
+ for(const arm of world.arms){
+  if(!validJoints(arm,arm.q))return hit('limits');
+  const links=robotHulls(arm),grips=gripperParts(arm).map(boxHull);robots.push({links,grips});
+  for(let i=0;i<links.length;i++)for(let j=i+2;j<links.length;j++)if(intersects(links[i],links[j]))return hit('selfCollision',links[j].position);
+  for(const shape of [...links.slice(1),...grips])if(shape.min[2]<-.2)return hit('table',[shape.position[0],shape.position[1],0]);
+  for(const [obstacleIndex,obstacle] of obstacles.entries())for(const shape of [...links,...grips])if(intersects(shape,obstacle))return hit('obstacle',[world.wall?.planeX??shape.position[0],shape.position[1],shape.position[2]],{obstacleIndex});
+  for(const [partIndex,part] of partHulls.entries())for(const shape of [...links,...grips])if(intersects(shape,part))return hit('partCollision',parts[partIndex].position,{partIndices:[partIndex]});
+ }
+ if(world.part.owner){const part=boxHull(world.part),partIndex=parts.indexOf(world.part);
+  if(part.min[2]<-.01)return hit('table',world.part.position,{partIndices:[partIndex]});
+  for(const [obstacleIndex,obstacle] of obstacles.entries())if(intersects(part,obstacle))return hit('partCollision',[world.wall?.planeX??world.part.position[0],world.part.position[1],world.part.position[2]],{obstacleIndex,partIndices:[partIndex]});
+  for(let i=0;i<parts.length;i++)if(i!==partIndex&&intersects(part,partHulls[i]))return hit('partCollision',parts[i].position,{partIndices:[i,partIndex]});
+ }
+ if(robots.length===2)for(const a of [...robots[0].links,...robots[0].grips])for(const b of [...robots[1].links,...robots[1].grips])if(intersects(a,b))return hit('armCollision',a.position);
+ return null;
 }
 function gripperSweep(world,id,target){
  const trial=clone(world),arm=armById(trial,id),start=arm.closed?(arm.jawY||[-10,10]):[-26,26];arm.closed=true;

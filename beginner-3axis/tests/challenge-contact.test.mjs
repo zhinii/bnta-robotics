@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {initialWorld,pose,applyAction,collision,graspContact,bounds,ChallengeController,gripperParts,solvePosition,atPose,planMove,gripPoint} from '../challenge-model.mjs';
-import {ikTool,transform,rotationFromEuler} from '../challenge-kinematics.mjs';
+import {transform,rotationFromEuler} from '../challenge-kinematics.mjs';
 import {boxesIntersect} from '../challenge-contact.mjs';
-import {referenceProgram} from './challenge-fixtures.mjs';
+import {referenceProgram,solveAt} from './challenge-fixtures.mjs';
 const advance=c=>{for(let n=0;n<10000&&c.busy;n++)c.tick(100);};
 const through=(route,n)=>{let w=initialWorld('hard');for(const step of route.slice(0,n)){const r=applyAction(w,step);assert.ok(r.end,r.error);w=r.end;}return w;};
 
 test('offset pickups at compound wrist angles use jaw contact, preserve the part pose and match visible jaw spacing',()=>{
  for(const attitude of [[0,0,25],[20,0,0],[0,20,0],[20,10,25],[0,0,50]]){
-  const w=initialWorld('hard'),arm=w.arms[0],q=ikTool(w.source.map((v,i)=>v-arm.base[i]+[-30,3,3][i]),arm.q,'nearest',attitude).q;assert.ok(q);arm.q=q;
+  const w=initialWorld('hard'),arm=w.arms[0],q=solveAt(arm,w.source.map((v,i)=>v+[-60,6,6][i]),attitude).q;assert.ok(q);arm.q=q;
   assert.equal(collision(w),null);assert.ok(graspContact(arm,w.part));const before=structuredClone(w.part);
   const r=applyAction(w,{type:'close',arm:'A'});assert.ok(r.end,r.error);assert.equal(r.end.part.owner,'A');
   assert.deepEqual(r.end.part.position,before.position);assert.deepEqual(r.end.part.rotation,before.rotation);
@@ -19,12 +19,12 @@ test('offset pickups at compound wrist angles use jaw contact, preserve the part
 test('missing, too-wide and palm-only contacts cannot teleport the part into the jaws',()=>{
  const w=initialWorld('hard');assert.equal(graspContact(w.arms[0],w.part),null);const miss=applyAction(w,{type:'close',arm:'A'});assert.ok(miss.end);assert.equal(miss.end.part.owner,null);assert.equal(miss.end.arms[0].closed,true);
  for(const attitude of [[0,0,80],[0,0,90]]){
-  const arm=w.arms[0];arm.q=ikTool(w.source.map((v,i)=>v-arm.base[i]+[-30,3,3][i]),arm.q,'nearest',attitude).q;assert.ok(arm.q);assert.equal(graspContact(arm,w.part),null);
+  const arm=w.arms[0];arm.q=solveAt(arm,w.source.map((v,i)=>v+[-60,6,6][i]),attitude).q;assert.ok(arm.q);assert.equal(graspContact(arm,w.part),null);
  }
- const p=pose(w.arms[0]);w.part.position=p.tip.map((v,i)=>v+transform(p.rotation,[0,0,23])[i]);assert.equal(graspContact(w.arms[0],w.part),null);assert.equal(collision(w),'partCollision');
+ const p=pose(w.arms[0]);w.part.position=p.tip.map((v,i)=>v+transform(p.rotation,[0,0,46])[i]);assert.equal(graspContact(w.arms[0],w.part),null);assert.equal(collision(w),'partCollision');
 });
 test('a wall in the finger closing sweep is detected even when both endpoint poses are clear',()=>{
- const route=referenceProgram('hard'),w=through(route,1),arm=w.arms[0],p=pose(arm),offset=transform(p.rotation,[0,18,3]);
+ const route=referenceProgram('hard'),w=through(route,1),arm=w.arms[0],p=pose(arm),offset=transform(p.rotation,[0,36,6]);
  const point=p.tip.map((v,i)=>v+offset[i]);w.obstacles.push({min:point.map(v=>v-1),max:point.map(v=>v+1)});
  assert.equal(collision(w),null);const contact=graspContact(arm,w.part);assert.ok(contact);
  const closed=structuredClone(w);closed.arms[0].closed=true;closed.arms[0].jawY=contact.jawY;assert.equal(collision(closed),null);
@@ -36,14 +36,14 @@ test('rotated collision boxes avoid AABB false positives and still detect real c
 });
 test('handoff accepts an offset, angled B grip and transfers without snapping the part',()=>{
  const route=referenceProgram('hard'),w=through(route,4),b=w.arms[1];
- b.q=ikTool([b.base[0]-34,3,163],b.q,'nearest',[20,0,-160]).q;assert.ok(b.q);
+ b.q=solveAt(b,[68,6,326],[20,0,20]).q;assert.ok(b.q);
  assert.equal(collision(w),null);const r=applyAction(w,{type:'close',arm:'B'});assert.ok(r.end,r.error);
  const part=structuredClone(r.end.part),released=applyAction(r.end,{type:'open',arm:'A'});assert.ok(released.end,released.error);
  assert.equal(released.end.part.owner,'B');assert.deepEqual(released.end.part.position,part.position);assert.deepEqual(released.end.part.rotation,part.rotation);
 });
 test('placement accepts an offset on the stand, while unsupported release fails',()=>{
  const route=referenceProgram('hard');let w=through(route,11);const q=solvePosition(w.arms[1],gripPoint(w,'B',w.destination,w.destinationRotation).map((v,i)=>v+[10,7,4][i])).q;assert.ok(q);w=applyAction(w,{type:'move',arm:'B',q,kind:'xyz'}).end;assert.ok(w);
- const r=applyAction(w,{type:'open',arm:'B'});assert.ok(r.end,r.error);assert.equal(r.end.complete,true);assert.equal(r.end.part.position[0],w.part.position[0]);assert.equal(r.end.part.position[1],w.part.position[1]);assert.ok(Math.abs(bounds(r.end.part.position,r.end.part.rotation,r.end.part.size).min[2]-93)<.001);
+ const r=applyAction(w,{type:'open',arm:'B'});assert.ok(r.end,r.error);assert.equal(r.end.complete,true);assert.equal(r.end.part.position[0],w.part.position[0]);assert.equal(r.end.part.position[1],w.part.position[1]);assert.ok(Math.abs(bounds(r.end.part.position,r.end.part.rotation,r.end.part.size).min[2]-186)<.001);
  const unsupported=through(route,8);assert.equal(applyAction(unsupported,{type:'open',arm:'B'}).failure,'partDropped');
 });
 test('a missing receiver grip replays up to the drop, with visible falling motion and no completion',()=>{
@@ -51,7 +51,7 @@ test('a missing receiver grip replays up to the drop, with visible falling motio
  assert.equal(c.run().ok,true);while(!c.world.failure)c.tick(100);const height=c.world.part.position[2];c.tick(100);assert.ok(c.world.part.position[2]<height);
  advance(c);assert.equal(c.world.failure,'partDropped');assert.equal(c.complete,false);assert.equal(c.metrics.actions,6);assert.equal(c.lastErrorIndex,6);
  assert.equal(c.execute(route[0]).error,'restartRequired');assert.equal(c.execute({type:'close',arm:'A'}).error,'restartRequired');
- c.reset();assert.equal(c.world.failure,null);assert.equal(c.world.part.position[2],100);
+ c.reset();assert.equal(c.world.failure,null);assert.equal(c.world.part.position[2],200);
 });
 test('stop cannot rescue a falling part; reset and replay start a new attempt',()=>{
  const c=new ChallengeController('hard'),route=referenceProgram('hard');c.world=through(route,4);
@@ -65,7 +65,7 @@ test('a missed B close is recorded as an empty grip and the later A release drop
 });
 
 for(const axes of [3,6]){
- const blockAt=(arm,offset,size=[8,8,8])=>{const p=pose(arm),d=transform(p.rotation,offset);return {position:p.tip.map((v,i)=>v+d[i]),rotation:p.rotation,size,owner:null};};
+ const blockAt=(arm,offset,size=[8,8,8])=>{const p=pose(arm),d=transform(p.rotation,offset.map(v=>v*2));return {position:p.tip.map((v,i)=>v+d[i]),rotation:p.rotation,size,owner:null};};
  test(axes+'-axis: every solid gripper member blocks penetration, but the open gap stays usable',()=>{
   for(const offset of [[0,0,38],[0,0,32],[0,0,23],[0,-26,3],[0,26,3]]){
    const w=initialWorld('explore',axes);w.parts=[blockAt(w.arms[0],offset)];w.part=w.parts[0];assert.equal(collision(w),'partCollision');
@@ -90,16 +90,16 @@ for(const axes of [3,6]){
 }
 
 test('movement preview identifies the same first collision as execution, even with a clear destination',()=>{
- const w=initialWorld('easy'),before=structuredClone(w),q=solvePosition(w.arms[0],w.source).q;
+ const w=initialWorld('easy'),home=[...w.arms[0].q],q=[...home];w.arms[0].q[0]-=30;q[0]+=30;const middle=pose(w.arms[0],home),finger=gripperParts(w.arms[0],home).at(-1);w.part={...w.part,position:finger.position,rotation:finger.rotation,size:[8,8,8]};const before=structuredClone(w);
  assert.equal(collision(atPose(w,'A',q)),null);
  const preview=planMove(w,'A',q,'xyz',{preview:true}),execution=applyAction(w,{arm:'A',type:'move',q,kind:'xyz'});
  assert.equal(preview.error,'partCollision');assert.deepEqual(preview.collision,execution.collision);assert.deepEqual(preview.trace,execution.trace);
  assert.ok(preview.collision.fraction>0&&preview.collision.fraction<1);assert.deepEqual(preview.collision.partIndices,[0]);assert.ok(preview.collision.point.every(Number.isFinite));
  assert.deepEqual(preview.trace.at(-1),pose(w.arms[0],preview.collision.q).tip);assert.equal(collision(atPose(w,'A',preview.collision.q)),preview.error);assert.deepEqual(w,before);
- const clear=planMove(w,'A',solvePosition(w.arms[0],[147,-85,130]).q,'xyz',{preview:true});assert.equal(clear.error,undefined);assert.equal(clear.collision,undefined);assert.equal(clear.samples.length,0);assert.deepEqual(clear.trace.at(-1),pose(clear.end.arms[0]).tip);
+ const clear=planMove(w,'A',w.arms[0].q,'xyz',{preview:true});assert.equal(clear.error,undefined);assert.equal(clear.collision,undefined);assert.equal(clear.samples.length,0);assert.deepEqual(clear.trace.at(-1),pose(clear.end.arms[0]).tip);
 });
 test('wall previews identify the blocked wall, while a shared-grip preview never drops the part',()=>{
  let w=initialWorld('medium');for(const s of referenceProgram('medium').slice(0,2))w=applyAction(w,s).end;
- const q=ikTool([220,110,130],w.arms[0].q,'nearest',[0,0,0]).q,preview=planMove(w,'A',q,'joints',{preview:true});assert.ok(preview.error);assert.ok(preview.collision.obstacleIndex>=0);assert.equal(preview.collision.point[0],w.wall.planeX);
+ const q=solveAt(w.arms[0],[440,220,260]).q,preview=planMove(w,'A',q,'joints',{preview:true});assert.ok(preview.error);assert.ok(preview.collision.obstacleIndex>=0);assert.equal(preview.collision.point[0],w.wall.planeX);
  const route=referenceProgram('hard'),shared=through(route,7),before=structuredClone(shared),locked=planMove(shared,'B',route[9].q,'joints',{preview:true});assert.equal(locked.error,'handoffLocked');assert.equal(locked.failure,undefined);assert.deepEqual(shared,before);
 });

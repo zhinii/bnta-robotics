@@ -39,7 +39,7 @@ export async function operate(page,request){
  if(['move','open','close'].includes(s)){await operate(page,'controls');await page.locator(s==='move'?'#move':`[data-action="${s}"]`).click();return;}
  let match=s.match(/^(target|move|joints) (.+)$/);
  if(match){await operate(page,'controls');let kind=match[1],values=match[2].split(/[\s,]+/).map(Number);
-  if(kind==='joints'&&values.length===3){values=pose(initialWorld('easy').arms[0],values).tip;kind='target';}
+  if(kind==='joints'&&await page.locator('#control-mode').isHidden()){values=pose(initialWorld('easy').arms[0],values).tip;kind='target';}
   const mode=kind==='joints'?'joints':'xyz',toggle=page.locator(`[data-control="${mode}"]`);if(await toggle.isVisible())await toggle.click();
   for(const [i,value] of values.entries())await fillNumber(page,kind==='joints'?'#joint-'+i:'#axis-'+['x','y','z'][i],String(value));
   if(kind==='move')await page.locator('#move').click();return;

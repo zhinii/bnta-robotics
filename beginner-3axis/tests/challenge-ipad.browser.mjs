@@ -10,7 +10,7 @@ try{
  page.on('pageerror',e=>errors.push(e.message));await page.goto(process.env.BNTA_PREVIEW_URL||'http://127.0.0.1:4223/beginner-3axis/');await page.locator('#axis-x').waitFor({state:'attached'});
  const send=s=>operate(page,s);
  assert.equal(await page.locator('[data-mode="medium"]').isDisabled(),false);
- await send('hard');assert.equal(await page.locator('[data-mode="hard"]').getAttribute('aria-pressed'),'true');assert.equal(await page.locator('#completion').isVisible(),false);await send('medium');assert.equal(await page.locator('[data-mode="medium"]').getAttribute('aria-pressed'),'true');assert.match(await page.locator('#task-description').textContent(),/132 × 132 mm square opening/);
+ await send('hard');assert.equal(await page.locator('[data-mode="hard"]').getAttribute('aria-pressed'),'true');assert.equal(await page.locator('#completion').isVisible(),false);await send('medium');assert.equal(await page.locator('[data-mode="medium"]').getAttribute('aria-pressed'),'true');assert.match(await page.locator('#task-description').textContent(),/264 × 264 mm square opening/);
  for(const mode of ['easy','medium','hard']){
   await page.locator(`[data-mode="${mode}"]`).tap();const route=referenceProgram(mode);
   for(const [name,size]of [['landscape',{width:1024,height:768}],['portrait',{width:768,height:1024}]]){
@@ -43,7 +43,7 @@ try{
  // Editing and importing a claimed result cannot retain a completion certificate.
  await send('program');await page.locator('#steps li').last().locator('.step-menu').tap();await page.locator('#steps li').last().getByRole('button',{name:/Remove/}).tap();assert.equal(await page.locator('#completion').isVisible(),false);
  await replay(page);await page.waitForFunction(()=>document.querySelector('#timer-status').dataset.status==='timerIncomplete');assert.equal(await page.locator('#completion').isVisible(),false);
- await page.locator('#file').setInputFiles({name:'claimed.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({version:1,mode:'easy',steps:referenceProgram('easy'),replay:{status:'timerComplete'}}))});assert.equal(await page.locator('#completion').isVisible(),false);
+ await page.locator('#file').setInputFiles({name:'claimed.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({version:2,profile:'fairino-fr5-challenges-1',mode:'easy',steps:referenceProgram('easy'),replay:{status:'timerComplete'}}))});assert.equal(await page.locator('#completion').isVisible(),false);
  await replay(page);await page.locator('#stop').tap();assert.equal(await page.locator('#completion').isVisible(),false);assert.equal(await page.locator('#timer-status').getAttribute('data-status'),'timerStopped');
  await page.reload();await page.locator('#axis-x').waitFor({state:'attached'});assert.equal(await page.locator('#completion').isVisible(),false);assert.equal(await page.locator('[data-mode="medium"]').isEnabled(),true,'reload keeps every challenge selectable');assert.equal(await page.locator('[data-mode="explore"]').getAttribute('aria-pressed'),'true');assert.equal(await page.locator('#step-count').textContent(),'0');
  assert.deepEqual(errors,[]);console.log('Editing, incomplete/stopped replay, untrusted imported score and reload checks passed; no page errors.');
