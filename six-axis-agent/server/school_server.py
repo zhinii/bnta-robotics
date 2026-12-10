@@ -22,7 +22,7 @@ ENDPOINTS = {BASE,
     'https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1',
     'https://dashscope.aliyuncs.com/compatible-mode/v1',
     'https://dashscope-intl.aliyuncs.com/compatible-mode/v1'}
-TYPES = {'.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8',
+TYPES = {'.json':'application/json', '.glb':'model/gltf-binary', '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8',
          '.mjs':'text/javascript; charset=utf-8', '.js':'text/javascript; charset=utf-8',
          '.svg':'image/svg+xml', '.png':'image/png', '.ico':'image/x-icon'}
 
@@ -200,7 +200,9 @@ def handler_for(app):
                 path = '/six-axis-agent/index.html'
             parts = path.lstrip('/').split('/')
             allowed = ((len(parts) == 2 and parts[0] == 'six-axis-agent' and parts[1] != 'serve.mjs')
-                       or path.startswith('/beginner-3axis/vendor/three/'))
+                       or path.startswith('/beginner-3axis/vendor/three/')
+                       or path in ('/beginner-3axis/fr5/rig.mjs', '/beginner-3axis/challenge-kinematics.mjs')
+                       or path.startswith('/six-axis-agent/assets/'))
             file = (app.root / path.lstrip('/')).resolve()
             if not allowed or any(p.startswith('.') for p in parts) or app.root.resolve() not in file.parents or file.suffix not in TYPES or not file.is_file():
                 return self.send_data(404, {'error':'not_found'})

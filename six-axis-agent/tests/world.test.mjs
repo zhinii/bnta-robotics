@@ -59,7 +59,7 @@ test('placing preserves rotation, uses checked detours, and rejects an unreachab
  run(s,[{type:'restore'}]);sameObjects(s,before);
  const upright=planActions(s,[{type:'pick',object:'book'},{type:'rotate',axis:'x',angle:90},{type:'place',target:'start'}]).result;
  assert.deepEqual(upright.objects[0].rpy,[90,0,0]);assert.equal(upright.held,null);
- assert.throws(()=>planActions(s,[{type:'pick',object:'book'},{type:'rotate',axis:'x',angle:90},{type:'place',position:[300,-120]}]),e=>['reach','blocked'].includes(e.message)&&e.action.type==='place');
+ assert.throws(()=>planActions(s,[{type:'pick',object:'book'},{type:'rotate',axis:'x',angle:90},{type:'place',position:[650,-120]}]),e=>['reach','blocked'].includes(e.message)&&e.action.type==='place');
  sameObjects(s,before);assert.equal(s.held,null);
  assert.throws(()=>validateActions([{type:'rotate',axis:'w',angle:90}]),/angle/);
  assert.deepEqual(parseResponse('{"reply":"I will turn it.","actions":[{"type":"rotate","axis":"y","angle":90}]}').actions,[{type:'rotate',axis:'y',angle:90}]);

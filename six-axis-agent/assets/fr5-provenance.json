@@ -1,0 +1,17 @@
+{
+  "model": "FAIRINO FR5",
+  "source": "../../beginner-3axis/fr5/assets/fr5-standard.glb",
+  "sourceSHA256": "aee277fa843122d04d1c2f7d452ffdbbc253395c1a077f19b500525bbe146b38",
+  "sourceBytes": 5249008,
+  "bytes": 2637012,
+  "sha256": "fd7aa58d9eb091c1a192f1f0163276739b1454f5e00458835653ba52972ab24d",
+  "solids": 37,
+  "rigidAssemblies": 7,
+  "triangles": 167094,
+  "vertices": 133484,
+  "maxPositionErrorMM": 0.006899940038044672,
+  "maxNormalErrorDegrees": 0.37656908728507876,
+  "optimization": "All triangles and 37 CAD solids retained. 16-bit positions, 8-bit normals, welded identical attributes, 16-bit indices.",
+  "sceneScale": 0.4,
+  "collision": "26-direction conservative envelopes derived from source CAD vertices"
+}

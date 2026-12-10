@@ -60,6 +60,9 @@ test('front and top grips are distinct and an unreachable explicit front grip ne
  const central=initialState(0,'desk');central.objects.find(o=>o.id==='book').position=[160,0,9];
  const front=checked(central,[{type:'pick',object:'book',approach:'front'}]);
  assert.ok(toolPose(front.q).rotation[5]<-.7,'wrist faces the chair rather than down');
+ // The FR5 can now make the original front pickup. Put this rejection fixture
+ // beyond its reach instead of encoding the previous robot's shorter reach.
+ s.objects.find(o=>o.id==='book').position=[600,-160,9];
  const before=structuredClone(s);
  assert.throws(()=>planActions(s,[{type:'pick',object:'book',approach:'front'}]),e=>e.message==='reach'&&e.detail.approach==='front');
  assert.deepEqual(s,before);

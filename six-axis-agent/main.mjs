@@ -1,14 +1,14 @@
-import { initialState, snapshot, applyStep, CATALOG, objectPosture, restingFace, objectLocation, previewSteps, inHolder, footprint, graspWidth } from './world.mjs?v=movement-20261119-1';
-import { askAgent, validateConnection, DEFAULTS } from './agent.mjs?v=movement-20261119-1';
-import { createScene } from './scene.mjs?v=movement-20261119-1';
-import { createSpeech } from './speech.mjs?v=movement-20261119-1';
-import { words, challenges } from './i18n.mjs?v=movement-20261119-1';
-import { createTimedChallenge, formatChallengeTime } from './timed-challenge.mjs?v=movement-20261119-1';
-import { precisionCommand } from './precision-command.mjs?v=movement-20261119-1';
-import { setupKeyboardLayout } from './keyboard-layout.mjs?v=movement-20261119-1';
-import deployment from './deployment.mjs?v=movement-20261119-1';
-import { initializeConnection } from './connection.mjs?v=movement-20261119-1';
-import {checkTaskOutcome,dropCompletion} from './task-intent.mjs?v=movement-20261119-1';
+import { initialState, snapshot, applyStep, CATALOG, objectPosture, restingFace, objectLocation, previewSteps, inHolder, footprint, graspWidth } from './world.mjs?v=fr5-20261210-1';
+import { askAgent, validateConnection, DEFAULTS } from './agent.mjs?v=fr5-20261210-1';
+import { createScene } from './scene.mjs?v=fr5-20261210-1';
+import { createSpeech } from './speech.mjs?v=fr5-20261210-1';
+import { words, challenges } from './i18n.mjs?v=fr5-20261210-1';
+import { createTimedChallenge, formatChallengeTime } from './timed-challenge.mjs?v=fr5-20261210-1';
+import { precisionCommand } from './precision-command.mjs?v=fr5-20261210-1';
+import { setupKeyboardLayout } from './keyboard-layout.mjs?v=fr5-20261210-1';
+import deployment from './deployment.mjs?v=fr5-20261210-1';
+import { initializeConnection } from './connection.mjs?v=fr5-20261210-1';
+import {checkTaskOutcome,dropCompletion} from './task-intent.mjs?v=fr5-20261210-1';
 const serverMode=deployment?.mode==='school',hostedMode=deployment?.mode==='hosted',managedConnection=serverMode||hostedMode;
 
 const $=id=>document.getElementById(id);
@@ -116,7 +116,7 @@ function renderTimed(){
   for(const button of levels.querySelectorAll('button')){
     button.setAttribute('aria-pressed',String(button.dataset.level===run.level));button.disabled=!view;
   }
-  $('timed-start').hidden=run.attemptMs!==null;$('timed-start').disabled=busy||connecting||!view;
+  $('timed-start').hidden=run.attemptMs!==null;$('timed-start').disabled=busy||connecting||view?.modelState!=='ready';
   $('timed-start').textContent=t('timedStart');
   $('connection-retry').hidden=!!connection||!managedConnection||connecting;
   $('connection-retry').disabled=busy||connecting;
@@ -164,7 +164,7 @@ function refresh(){
   $('suggestions').hidden=!connection||busy||connecting;$('mic').hidden=!connection||busy||connecting;$('speech-note').hidden=!connection||!speech.active;
   $('mic').title=t(speech.active?'micStop':'mic');$('mic').setAttribute('aria-label',t(speech.active?'micStop':'mic'));$('mic').setAttribute('aria-pressed',String(speech.active));
   $('composer').hidden=false;
-  $('send').textContent=t(!connection&&!managedConnection?'connect':timed.summary().canEdit?'continueSend':'send');$('send').disabled=busy||connecting||speech.active;
+  $('send').textContent=t(!connection&&!managedConnection?'connect':timed.summary().canEdit?'continueSend':'send');$('send').disabled=busy||connecting||speech.active||(!!connection&&view?.modelState!=='ready');
   $('stop').hidden=!busy||timed.replaying||previewData?.kind==='ready';$('stop').textContent=t('stopRobot');
   $('api-key').disabled=busy||connecting||!!connection;$('prompt').disabled=busy;$('base-url').disabled=busy||connecting;$('model').disabled=busy||connecting;
   const connectionLabel=connecting?(connectionAttempt>1?'connectionRetrying':'connecting'):connection?'online':connectionFailed?'cantConnect':'offline';
@@ -229,7 +229,7 @@ function prepare(actions){
     return Promise.resolve({plan:{steps:undo.at(-1)},undoing:true});
   }
   return new Promise((resolve,reject)=>{
-    const planner=new Worker(new URL('./planner-worker.mjs?v=movement-20261119-1',import.meta.url),{type:'module'});worker=planner;
+    const planner=new Worker(new URL('./planner-worker.mjs?v=fr5-20261210-1',import.meta.url),{type:'module'});worker=planner;
     const finish=()=>{clearTimeout(timer);planner.terminate();if(worker===planner){worker=null;workerReject=null;}};
     const timer=setTimeout(()=>{finish();reject(Error('planningTimeout'));},45000);
     workerReject=error=>{finish();reject(error);};
@@ -330,7 +330,7 @@ async function connect({autofocus=true}={}){
 }
 async function send(question){
   if(busy||!question.trim())return;
-  if(!view){say('sceneUnavailable',{},'assistant',true);return;}
+  if(view?.modelState!=='ready'){say('sceneUnavailable',{},'assistant',true);return;}
   const pendingEpoch=epoch;
   if(!connection){await connect();if(!connection||epoch!==pendingEpoch)return;}
   if(timed.summary().canEdit)editTimed();
@@ -459,7 +459,7 @@ $('mic').addEventListener('click',()=>speech.start($('prompt').value));
 $('challenge').addEventListener('click',()=>{speech.abort();$('prompt').value=state.kit!=='blocks'?challenges[language][challengeIndex++%challenges[language].length]:(language==='en'?'Stack blue on red and yellow on blue, then put everything back.':'把蓝色方块放在红色上，再把黄色放在蓝色上，最后全部放回原位。');$('prompt').focus();});
 document.querySelectorAll('[data-command]').forEach(button=>button.addEventListener('click',()=>void send(t(button.dataset.command==='pick'?'suggestPick':'suggestAsk'))));
 try{const saved=JSON.parse(localStorage.getItem('six-axis-settings'));if(saved){$('base-url').value=saved.base||DEFAULTS.base;$('model').value=saved.model||DEFAULTS.model;}}catch{}
-try{view=createScene($('scene'));}catch(error){$('render-error').hidden=false;$('render-error').textContent=t('webgl');}
+try{view=createScene($('scene'));void view.ready.then(refresh);}catch(error){$('render-error').hidden=false;$('render-error').textContent=t('webgl');}
 setupKeyboardLayout({window,document,onChange:active=>{
   if(!view)return;
   if(active){keyboardWasTop=view.topView;view.setTopView(true);}

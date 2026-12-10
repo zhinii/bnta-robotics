@@ -1,6 +1,6 @@
-import { validateActions } from './world.mjs?v=movement-20261119-1';
-import { clarifyReference, CLARIFICATION_POLICY } from './clarification.mjs?v=movement-20261119-1';
-import { taskGoal, enforceTaskGoal, OUTCOME_POLICY } from './task-intent.mjs?v=movement-20261119-1';
+import { validateActions } from './world.mjs?v=fr5-20261210-1';
+import { clarifyReference, CLARIFICATION_POLICY } from './clarification.mjs?v=fr5-20261210-1';
+import { taskGoal, enforceTaskGoal, OUTCOME_POLICY } from './task-intent.mjs?v=fr5-20261210-1';
 
 export const DEFAULTS = { base: 'https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1', model: 'qwen3.8-flash' };
 export const RELAY = 'https://s52xzsn2ztf64.kimi.site/api/chat';

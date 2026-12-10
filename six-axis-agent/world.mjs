@@ -1,6 +1,6 @@
-import { homeFor, ikTool, toolPose, valid, distance, transform, rotationFromEuler, multiply, JOINTS, orientationError } from './kinematics.mjs?v=movement-20261119-1';
-import {at,shape,cylinder,bounds,overlaps,broadOverlap,xyz} from './collision.mjs?v=movement-20261119-1';
-import {objectGeometry,objectShapes,objectBounds,gripperGeometry,armGeometry,projectedWidth,GRIPPER,GRIPPER_CONTACT} from './shapes.mjs?v=movement-20261119-1';
+import { homeFor, ikTool, toolPose, valid, distance, transform, rotationFromEuler, multiply, JOINTS, orientationError, toolReachFor } from './kinematics.mjs?v=fr5-20261210-1';
+import {at,shape,bounds,overlaps,broadOverlap} from './collision.mjs?v=fr5-20261210-1';
+import {objectGeometry,objectShapes,objectBounds,gripperGeometry,armGeometry,robotBaseGeometry,projectedWidth,GRIPPER,GRIPPER_CONTACT} from './shapes.mjs?v=fr5-20261210-1';
 
 export const AREAS={left:[170,-230],right:[170,230],rear:[-280,0],front:[280,0]};
 export const HOME=[210,0,150];
@@ -204,7 +204,7 @@ export function snapshot(s) {
 }
 const COLLISION_GAP=.5,CONTACT_TOLERANCE=.2;
 const cupGrips=[{cup:true,rpy:[0,0,0],height:6},...[60,70].flatMap(roll=>[{cup:true,rpy:[roll,0,0],height:16,back:12},{cup:true,rpy:[-roll,0,180],height:16,back:12}]),...[[90,0,0],[-90,0,180],[90,0,-90],[-90,0,90],[90,0,90],[-90,0,-90],[-90,0,0],[90,0,180]].map(rpy=>({cup:true,rpy,height:22,back:6}))];
-const baseParts=[cylinder(46,46,12,[0,0,6],null,{rotation:xyz([90,0,0])}),cylinder(26,26,54,[0,0,38],null,{rotation:xyz([90,0,0])}),cylinder(30,30,6,[0,0,18],null,{rotation:xyz([90,0,0])})].map(p=>shape(p));
+const baseParts=robotBaseGeometry().map(p=>shape(p));
 function carriedShapes(state,pose){
   const held=state.objects.find(o=>o.id===state.held);if(!held)return [];
   const carried=carriedPose(state,pose),parts=at(objectGeometry(held),carried.position,carried.rotation).map(p=>({...p,owner:held.id,body:'load'}));
@@ -464,7 +464,7 @@ export function planActions(state,actions,options={}) {
     const saved=structuredClone(s),length=steps.length;let failure;
     const tilted=block.rpy.slice(0,2).some(v=>Math.abs(v)>.1);
     const explicit=approachChoices(approach);
-    for(const candidate of (choice?[choice]:explicit|| (block.container?cupGrips:[...(inHolder(s,block)&&holderFloor(holderFor(s))>4.5?[{yaw:((holderFor(s).rpy[2]-45+540)%360)-180}]:[]),...(inHolder(s,block)?[block.rpy,euler(multiply(rotationFromEuler(block.rpy),rotationFromEuler([0,0,180]))),[90,0,0],[-90,0,0],[90,0,180],[-90,0,180]].map(rpy=>({grasp:{rotation:multiply(transpose(rotationFromEuler(rpy)),rotationFromEuler(block.rpy)),offset:transform(transpose(rotationFromEuler(rpy)),[0,0,-22])}})):[]),...(block.lastGrasp?[{grasp:block.lastGrasp}]:[]),...(tilted?[null,{yaw:0},{yaw:90},{yaw:-90},{yaw:180}]:[null]),...approachChoices('front')]))){
+    for(const candidate of (choice?[choice]:explicit|| (block.container?cupGrips:[...(inHolder(s,block)&&holderFloor(holderFor(s))>4.5?[{yaw:((holderFor(s).rpy[2]-45+540)%360)-180}]:[]),...(inHolder(s,block)?[block.rpy,euler(multiply(rotationFromEuler(block.rpy),rotationFromEuler([0,0,180]))),[90,0,0],[-90,0,0],[90,0,180],[-90,0,180]].map(rpy=>({grasp:{rotation:multiply(transpose(rotationFromEuler(rpy)),rotationFromEuler(block.rpy)),offset:transform(transpose(rotationFromEuler(rpy)),[0,0,-22])}})):[]),...(block.lastGrasp?[{grasp:block.lastGrasp}]:[]),...(tilted?[null,{yaw:0},{yaw:90},{yaw:-90},{yaw:180}]:[null,{yaw:90},{yaw:-90},{yaw:180}]),...['front','back','left','right'].flatMap(approachChoices)]))){
       Object.assign(s,structuredClone(saved));steps.length=length;
       try{
         checkBudget();
@@ -484,7 +484,7 @@ export function planActions(state,actions,options={}) {
         const inverse=transpose(rotationFromEuler(rpy)),grasp={rotation:multiply(inverse,rotationFromEuler(object.rpy)),offset:transform(inverse,object.position.map((v,i)=>v-point[i]))};
         const width=projectedWidth(object,grasp.rotation);
         if(width+2*GRIPPER.clearance>GRIPPER.maxOpening+.001)throw Error('grasp');
-        const known=remembered(object,point,rpy),endpoint=known?{q:known}:ikTool(point,s.q,'nearest',rpy,candidate?.upperGrip?q=>clearPose(q,{...s,jawWidth:width+2*GRIPPER.clearance},id):null,!candidate?.upperGrip);
+        const known=remembered(object,point,rpy),endpoint=known?{q:known}:ikTool(point,s.q,'nearest',rpy,object.container?null:q=>clearPose(q,{...s,jawWidth:width+2*GRIPPER.clearance},id),!!object.container);
         if(candidate?.sideGrip&&!endpoint.q)throw Object.assign(Error('reach'),{detail:{object:id,approach,requestedPosition:point,requestedOrientation:rpy,reason:'this pickup side cannot be reached at the current object location'}});
         if(endpoint.q){const detail={};if(!clearPose(endpoint.q,{...s,jawWidth:width+2*GRIPPER.clearance},id,detail)&&(simpleSearch||!['arm link','joint','joint cap'].includes(detail.part)))throw Object.assign(Error('blocked'),{detail,preview:diagnostic('collision',detail,endpoint.q)});}
         // Closed fingers travel to a clear pre-grasp. For an upright item,
@@ -500,7 +500,7 @@ export function planActions(state,actions,options={}) {
           Object.assign(s,structuredClone(resting));steps.length=restLength;
           try{
             closeForTravel();
-            if(distance(toolPose(s.q).tip,pregrasp)>.2||rpy.some((v,i)=>Math.abs(v-s.rpy[i])>.1)){const approach=ikTool(pregrasp,graspGoal||s.q,'nearest',rpy,q=>clearPose(q,s),!candidate?.upperGrip);cruiseTo(pregrasp,rpy,null,approach.q||null);}
+            if(distance(toolPose(s.q).tip,pregrasp)>.2||rpy.some((v,i)=>Math.abs(v-s.rpy[i])>.1)){const approach=ikTool(pregrasp,graspGoal||s.q,'nearest',rpy,q=>clearPose(q,s),!!object.container);cruiseTo(pregrasp,rpy,null,approach.q||null);}
             opening(width+2*GRIPPER.clearance);finishMove(point,rpy,id,graspGoal);opening(width,id);
             const step={type:'grip',object:id,grasp,pickup:{position:[...object.position],rpy:[...object.rpy]}};applyStep(s,step);steps.push(step);
             move([point[0],point[1],point[2]+(candidate?.upperGrip?16:32)]);return;
@@ -547,6 +547,9 @@ export function planActions(state,actions,options={}) {
     const placedShapes=at(objectGeometry(held),point,rotationFromEuler(rpy));
     const occupant=s.objects.find(o=>o.id!==held.id&&!(held.container&&inHolder(s,o))&&!s.cargo?.some(c=>c.id===o.id)&&placedShapes.some(a=>objectShapes(o).some(b=>overlaps(a,b,a.low[2]>=b.high[2]-.2?-.2:COLLISION_GAP))));
     if(occupant&&action.type!=='drop'){const detail={blocker:occupant.id};throw Object.assign(Error('occupied'),{detail,preview:diagnostic('collision',detail)});}
+    // A far-away object centre cannot be rescued by changing the grip.
+    // Use a conservative bound that includes the object's full diagonal.
+    if(Math.hypot(point[0],point[1])>toolReachFor(6)+Math.hypot(...held.size)+40)throw Object.assign(Error('reach'),{detail:{requestedPosition:point,reason:'the destination is beyond the FR5 working reach'}});
     // Release 30 mm above the rim: the higher approach clears the laptop
     // when the cup is on the shelf and keeps the preferred grip retrievable.
     const releasePoint=holder?[point[0],point[1],point[2]+holder.size[2]+30-holder.floor]:action.type==='drop'?[point[0],point[1],point[2]+50]:point;
@@ -752,8 +755,8 @@ export function planActions(state,actions,options={}) {
     throw failure;
   }
   function restore(){
-    // The taller box leaves a clear upper grip on its tools. Unpack it at
-    // its current location before returning the empty box to its exact start.
+    // Return a loaded holder as a unit when its home is free. The FR5 can
+    // then unpack it away from the shelf and laptop, with fewer regraspings.
     const free=(p,b=s.objects.find(o=>o.id===s.held))=>{const parts=at(objectGeometry(b),p,identity);return !s.objects.some(o=>o.id!==b.id&&parts.some(a=>objectShapes(o).some(part=>overlaps(a,part,a.low[2]>=part.high[2]-.2?-.2:COLLISION_GAP))));};
     const buffer=()=>{
       const held=s.objects.find(o=>o.id===s.held),saved=structuredClone(s),length=steps.length;
@@ -769,7 +772,7 @@ export function planActions(state,actions,options={}) {
       const remaining=s.objects.filter(o=>distance(o.position,o.origin)>.2||o.rpy.some(v=>Math.abs(v)>.1));
       if(!remaining.length){cruiseTo(HOME,0);return;}
       const available=remaining.filter(o=>!blocksAbove(s,o.id).length).sort((a,b)=>inHolder(s,a)&&inHolder(s,b)?a.position[1]-b.position[1]:b.position[2]-a.position[2]);
-      const ready=available.find(o=>free(o.origin,o));
+      const ready=available.find(o=>o.container&&s.objects.some(item=>inHolder(s,item))&&free(o.origin,o))||available.find(o=>free(o.origin,o));
       if(ready){arrange({object:ready.id,target:'start',orientation:[0,0,0]});}else if(available.length){pick(available[0].id);buffer();}else throw Error('covered');
     }
     throw Error('blocked');

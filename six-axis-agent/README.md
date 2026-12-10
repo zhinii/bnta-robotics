@@ -4,6 +4,14 @@
 
 For school hosting with a server-held Alibaba key entered through SSH, follow [School server deployment](server/SCHOOL-SERVER.md). The package needs only Python 3.9 or newer and serves the simulator and connection together on a configurable port.
 
+## FAIRINO FR5 model
+
+The desk robot uses the same standard FR5 manufacturer CAD as the [FR5 control workspace](../beginner-3axis/fr5/). All 37 solids, seven rigid assemblies, joint covers, fasteners and flange details are retained. Its proportions are unchanged; a uniform **40% scale** fits the classroom desk. The existing parallel gripper is attached to the bare FR5 flange. This is a scaled teaching simulation, not a physical-controller calibration.
+
+The compact GLB is **2,637,012 bytes**, down from 5,249,008 bytes. No triangles were removed: 16-bit vertex positions, 8-bit normals and smaller indices halve the download, without adding decoder libraries or external asset requests. Maximum position quantization error at desk scale is under 0.003 mm. See [asset provenance](assets/fr5-provenance.json). Rebuild with `node six-axis-agent/tools/build-fr5.mjs` from the repository root (requires the project's installed Three.js).
+
+Rendering, previews, forward kinematics and inverse solving use the native FR5 joint frames and limits. Arm collision checks use conservative convex envelopes derived from the CAD; gripper and object checks retain their shared physical geometry. Mesh loading is independent of the AI connection. Commands become available once both are ready; a model-load failure displays a retry message instead of silently substituting the old arm.
+
 ## Movement outcomes
 
 Off-desk commands carry the whole object beyond a reachable edge before release. A named edge is preserved; an unspecified edge can use a clear reachable alternative. The simulator checks the planned outcome before approval, and drop completion messages use the actual landing surface rather than the model's prediction. “Drop here” still releases at the current grip position. English and Chinese requests share these semantics. See [movement acceptance scenarios](MOVEMENT-CHECKS.md) for the test cases and verification boundaries.

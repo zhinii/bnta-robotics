@@ -49,7 +49,9 @@ class SchoolServerTests(unittest.TestCase):
 
     def test_browser_assets_and_deployment_config_contain_no_key(self):
         for path in ['/health', '/', '/six-axis-agent/', '/six-axis-agent/deployment.mjs',
-                     '/six-axis-agent/main.mjs', '/beginner-3axis/vendor/three/build/three.module.js']:
+                     '/six-axis-agent/main.mjs', '/six-axis-agent/assets/fr5-compact.glb',
+                     '/six-axis-agent/assets/fr5-colliders.mjs', '/beginner-3axis/fr5/rig.mjs',
+                     '/beginner-3axis/challenge-kinematics.mjs', '/beginner-3axis/vendor/three/build/three.module.js']:
             status, data, headers = self.request(path)
             self.assertEqual(status, 200, path)
             self.assertNotIn(KEY.encode(), data)

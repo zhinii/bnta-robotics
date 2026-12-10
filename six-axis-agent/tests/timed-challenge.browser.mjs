@@ -7,7 +7,7 @@ import {RELAY} from '../agent.mjs';
 
 const {chromium}=await import(process.env.BNTA_PLAYWRIGHT_PATH||'playwright');
 const root=fileURLToPath(new URL('../../',import.meta.url));
-const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.png':'image/png'};
+const types={'.glb':'model/gltf-binary','.html':'text/html','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.png':'image/png'};
 const server=createServer(async(req,res)=>{
   try{
     const pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname);

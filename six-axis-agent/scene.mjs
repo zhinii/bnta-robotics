@@ -1,8 +1,9 @@
+import {loadFR5,poseFR5,ghostFR5} from './fr5-model.mjs?v=fr5-20261210-1';
 import * as THREE from 'three';
 import { OrbitControls } from '../beginner-3axis/vendor/three/examples/jsm/controls/OrbitControls.js';
-import { fk, toolPose } from './kinematics.mjs?v=movement-20261119-1';
-import { CATALOG, DESK, graspWidth } from './world.mjs?v=movement-20261119-1';
-import {objectGeometry,gripperGeometry,armGeometry,LINK_RADII,JOINT_RADII,JOINT_LENGTHS,CAP_RADII,CAP_OFFSETS} from './shapes.mjs?v=movement-20261119-1';
+import { toolPose } from './kinematics.mjs?v=fr5-20261210-1';
+import { CATALOG, DESK, graspWidth } from './world.mjs?v=fr5-20261210-1';
+import {objectGeometry,gripperGeometry} from './shapes.mjs?v=fr5-20261210-1';
 
 export function createScene(container) {
   const scene=new THREE.Scene(); scene.background=new THREE.Color('#eeeee7');
@@ -29,13 +30,19 @@ export function createScene(container) {
   const table=mesh(new THREE.BoxGeometry(800,800,12),mat('#ded4bf',.05)); table.position.set(0,0,-7);
   const surface=mesh(new THREE.BoxGeometry(790,790,2),mat('#eee7d8',0));surface.position.z=-.8;
   function cylinder(radius,length,material,parent=station) {return mesh(new THREE.CylinderGeometry(radius,radius,length,40),material,parent);}
-  const base=cylinder(46,12,materials.dark); base.rotation.x=Math.PI/2;base.position.z=6;
-  const pedestal=cylinder(26,54,materials.shell);pedestal.rotation.x=Math.PI/2;pedestal.position.z=38;
-  const ring=cylinder(30,6,materials.accent);ring.rotation.x=Math.PI/2;ring.position.z=18;
-  for(let i=0;i<4;i++){const a=Math.PI/4+i*Math.PI/2;const bolt=cylinder(3,3,materials.metal);bolt.rotation.x=Math.PI/2;bolt.position.set(Math.cos(a)*36,Math.sin(a)*36,13);}
-  const links=Array.from({length:5},(_,i)=>cylinder(LINK_RADII[i],1,materials.shell));
-  const joints=Array.from({length:6},(_,i)=>cylinder(JOINT_RADII[i],JOINT_LENGTHS[i],i===3||i===5?materials.accent:materials.dark));
-  const caps=Array.from({length:6},(_,i)=>cylinder(CAP_RADII[i],2,materials.shell));
+  let robot=null,lastState=null,lastPreview=null;
+  container.dataset.modelState='loading';
+  const modelNotice=container.querySelector('#render-error');
+  if(modelNotice){modelNotice.hidden=false;modelNotice.textContent='Loading FR5… / 正在加载 FR5…';}
+  const ready=loadFR5().then(model=>{
+    robot=model;station.add(robot);container.dataset.modelState='ready';
+    gripper.visible=true;if(modelNotice)modelNotice.hidden=true;
+    if(lastState)update(lastState);if(lastPreview)preview(lastPreview);return true;
+  }).catch(()=>{
+    container.dataset.modelState='error';
+    if(modelNotice){modelNotice.hidden=false;modelNotice.textContent='The FR5 model could not load. Reload the page to retry. / FR5 模型加载失败，请刷新页面重试。';}
+    return false;
+  });
   function partMesh(part,parent,appearance=null){
     let geometry;
     if(part.kind==='box')geometry=new THREE.BoxGeometry(...part.size);
@@ -49,7 +56,7 @@ export function createScene(container) {
     if(part.rotation){const r=part.rotation;object.quaternion.setFromRotationMatrix(new THREE.Matrix4().set(r[0],r[1],r[2],0,r[3],r[4],r[5],0,r[6],r[7],r[8],0,0,0,0,1));}
     return object;
   }
-  const gripper=new THREE.Group();station.add(gripper);
+  const gripper=new THREE.Group();gripper.visible=false;station.add(gripper);
   const fingers=[-1,1].map(()=>{const group=new THREE.Group();gripper.add(group);return group;});
   for(const part of gripperGeometry(0)){
     if(part.side){const i=part.side===-1?0:1;partMesh({...part,center:part.center.map((v,j)=>j===0?v-part.side*3.5:v)},fingers[i]);}
@@ -147,11 +154,11 @@ export function createScene(container) {
   }
   const ghosts=new THREE.Group();station.add(ghosts);
   function clearPreview(){
-    ghosts.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose();});
-    ghosts.clear();
+    ghosts.traverse(o=>{if(o.geometry&&!o.userData.fr5SharedGeometry)o.geometry.dispose();if(o.material)o.material.dispose();});
+    ghosts.clear();lastPreview=null;
   }
   function preview(data){
-    clearPreview();if(!data)return;
+    clearPreview();if(!data)return;lastPreview=data;
     const color=data.kind==='ready'?'#159a76':data.kind==='collision'?'#e63843':'#d48215';
     const material=()=>new THREE.MeshBasicMaterial({color,transparent:true,opacity:.24,depthWrite:false,depthTest:false});
     function ghostObject(object,tint=color){
@@ -163,8 +170,8 @@ export function createScene(container) {
     }
     for(const object of data.destinations||[])ghostObject(object);
     if(data.showArm){
-      const pose=fk(data.state.q),tool=toolPose(data.state.q);
-      for(const part of armGeometry(pose)){const link=partMesh(part,ghosts,material());link.renderOrder=8;link.castShadow=false;link.receiveShadow=false;}
+      const tool=toolPose(data.state.q);
+      if(robot)ghosts.add(ghostFR5(robot,data.state.q,color));
       const grip=gripper.clone(true);grip.traverse(o=>{if(o.isMesh){o.geometry=o.geometry.clone();o.material=material();o.castShadow=false;o.receiveShadow=false;o.renderOrder=9;}});
       const r=tool.rotation;grip.position.copy(v(tool.tip));grip.quaternion.setFromRotationMatrix(new THREE.Matrix4().set(r[0],r[1],r[2],0,r[3],r[4],r[5],0,r[6],r[7],r[8],0,0,0,0,1));
       // Finger spacing follows the simulated load, not the live robot's grip.
@@ -176,18 +183,16 @@ export function createScene(container) {
     if(blocker)ghostObject(blocker,'#e63843');
     if(data.kind==='reach'&&data.target){const marker=mesh(new THREE.SphereGeometry(8,16,12),material(),ghosts);marker.position.copy(v(data.target));marker.renderOrder=10;}
   }
-  function orient(m,a,b) { const A=v(a),B=v(b),d=B.clone().sub(A); m.position.copy(A.add(B).multiplyScalar(.5));m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize()); }
   function update(s) {
+    lastState=s;
     const isDesk=s.kit==='desk',width=DESK.max[0]-DESK.min[0],depth=DESK.max[1]-DESK.min[1],centre=(DESK.max[0]+DESK.min[0])/2;
     station.rotation.z=isDesk?Math.PI/2:0;station.position.set(isDesk?-420+DESK.max[1]:0,isDesk?-150:0,0);deskFurniture.visible=isDesk;
     table.scale.set(isDesk?width/800:1,isDesk?depth/800:1,1);table.position.x=isDesk?centre:0;
     surface.scale.set(isDesk?(width-8)/790:1,isDesk?(depth-8)/790:1,1);surface.position.x=isDesk?centre:0;
     deskMount.visible=isDesk;
     room.visible=s.kit==='desk';floor.material.color.set(s.kit==='desk'?'#c6ac8c':'#eeeee7');floor.position.z=s.kit==='desk'?-390:-14;
-    renderer.domElement.setAttribute('aria-label',s.kit==='desk'?'Robot clamped to one side of a dorm room desk, with reachable red book, blue notebook, pen, pencil, pen holder, organizer shelf, fixed laptop and lamp; a single bed, wardrobe, chair and pinboard in the room.':s.kit==='blocks'?'Six-axis robot with red, blue and yellow blocks on a table.':'Six-axis robot with school objects on a table.');
-    const pose=fk(s.q),tool=toolPose(s.q);
-    links.forEach((link,i)=>{const a=pose.points[i],b=pose.points[i+1];orient(link,a,b);link.scale.y=v(a).distanceTo(v(b));});
-    joints.forEach((joint,i)=>{joint.position.copy(v(pose.origins[i]));joint.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v(pose.axes[i]));caps[i].position.copy(joint.position).addScaledVector(v(pose.axes[i]),CAP_OFFSETS[i]);caps[i].quaternion.copy(joint.quaternion);});
+    renderer.domElement.setAttribute('aria-label',s.kit==='desk'?'FAIRINO FR5 robot clamped to one side of a dorm room desk, with reachable red book, blue notebook, pen, pencil, pen holder, organizer shelf, fixed laptop and lamp; a single bed, wardrobe, chair and pinboard in the room.':s.kit==='blocks'?'Six-axis robot with red, blue and yellow blocks on a table.':'Six-axis robot with school objects on a table.');
+    const tool=toolPose(s.q);if(robot)poseFR5(robot,s.q);
     const r=tool.rotation;
     gripper.position.copy(v(tool.tip));gripper.quaternion.setFromRotationMatrix(new THREE.Matrix4().set(r[0],r[1],r[2],0,r[3],r[4],r[5],0,r[6],r[7],r[8],0,0,0,0,1));
     fingers.forEach((finger,i)=>finger.position.set((i?1:-1)*(graspWidth(s)/2+3.5),0,0));
@@ -242,7 +247,7 @@ export function createScene(container) {
   }
   function comparison(){
     const size=renderer.getSize(new THREE.Vector2()),pixelRatio=renderer.getPixelRatio();
-    const hidden=[...links,...joints,...caps,gripper,pedestal,ring,ghosts];
+    const hidden=[robot,gripper,ghosts].filter(Boolean);
     const visibility=hidden.map(object=>object.visible);
     // Match the framing used by the three reference images.
     const width=660,height=width*680/1000;
@@ -259,5 +264,5 @@ export function createScene(container) {
       renderer.setPixelRatio(pixelRatio);renderer.setSize(size.x,size.y,false);renderer.render(scene,camera);
     }
   }
-  return {update,preview,clearPreview,capture,comparison,setTopView,get topView(){return topView;},language:()=>{},resetView};
+  return {ready,get modelState(){return container.dataset.modelState;},update,preview,clearPreview,capture,comparison,setTopView,get topView(){return topView;},language:()=>{},resetView};
 }

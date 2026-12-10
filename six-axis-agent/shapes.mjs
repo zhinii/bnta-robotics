@@ -1,5 +1,6 @@
-import {box,cylinder,xyz,I,at,bounds,alongY} from './collision.mjs?v=movement-20261119-1';
-import {transform} from './kinematics.mjs?v=movement-20261119-1';
+import {FR5_COLLIDERS} from './assets/fr5-colliders.mjs';
+import {box,cylinder,xyz,I,at,bounds,alongY} from './collision.mjs?v=fr5-20261210-1';
+import {transform,ROBOT_SCALE} from './kinematics.mjs?v=fr5-20261210-1';
 const zAxis=xyz([90,0,0]);
 export const GRIPPER={maxOpening:62,clearance:1,travelOpening:0,jawSpeed:60};
 export const LINK_RADII=[20,17,13,11,10],JOINT_RADII=[28,24,22,17,15,12],JOINT_LENGTHS=[38,44,39,30,27,24],CAP_RADII=[20,18,16,12,10,8],CAP_OFFSETS=[20,23,20.5,16,14.5,13];
@@ -72,7 +73,10 @@ export function objectShapes(o){
   const parts=at(objectGeometry(o),o.position||[0,0,0],xyz(o.rpy||[0,0,0]));cache.set(o,{key,parts});return parts;
 }
 export const objectBounds=o=>bounds(objectShapes(o));
+const fr5Parts=FR5_COLLIDERS.map(p=>({...p,vertices:p.vertices.map(v=>v.map(x=>x*ROBOT_SCALE))}));
+export const robotBaseGeometry=()=>[fr5Parts[0]];
 export function armGeometry(pose){
+  if(pose.model)return fr5Parts.slice(1).map((p,i)=>({...p,part:'arm link',linkIndex:i+1,center:pose.origins[i],rotation:pose.frames[i]}));
   const parts=[];
   pose.points.slice(1).forEach((b,i)=>{const a=pose.points[i],d=b.map((v,j)=>v-a[j]);parts.push(cylinder(LINK_RADII[i],LINK_RADII[i],Math.hypot(...d),a.map((v,j)=>(v+b[j])/2),'shell',{rotation:alongY(d),part:'arm link'}));});
   pose.origins.forEach((p,i)=>{

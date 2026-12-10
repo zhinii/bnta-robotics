@@ -1,4 +1,4 @@
-import {referencedObjects} from './clarification.mjs?v=movement-20261119-1';
+import {referencedObjects} from './clarification.mjs?v=fr5-20261210-1';
 
 // A requested outcome is separate from a model's proposed sequence. In
 // particular, releasing HERE and carrying OUTSIDE a surface are different jobs.
